@@ -1,0 +1,230 @@
+"use client";
+
+import { useState, useCallback, useRef, useEffect } from "react";
+import { authFetch } from "@/lib/auth-fetch";
+
+const CGI_ENDPOINT = "/cgi-bin/quecmanager/monitoring/watchdog.sh";
+
+// ─── Types ─────────────────────────────────────────────────────────────────
+
+export interface WatchdogSettings {
+  enabled: boolean;
+  /** Consecutive failed PROBES (raw ping streak) before recovery begins. */
+  fail_threshold: number;
+  /** Ping probe cadence in seconds. The watchdog owns this and propagates it to the ping daemon on save. */
+  probe_interval: number;
+  check_interval: number;
+  cooldown: number;
+  tier1_enabled: boolean;
+  tier2_enabled: boolean;
+  tier3_enabled: boolean;
+  tier4_enabled: boolean;
+  backup_sim_slot: number | null;
+  max_reboots_per_hour: number;
+}
+
+export type WatchdogSavePayload = Omit<WatchdogSettings, "check_interval"> & {
+  action: "save_settings";
+  /** Optional on the wire. The CGI writes the key only when it is present, so
+   *  omitting it preserves the server's value instead of clobbering it. */
+  check_interval?: number;
+};
+
+// The CGI also returns `status` and `sim_failover`. Neither is read here: the
+// page takes both from the poller snapshot, which is the fresher source.
+
+// NOTE: SIM-swap state is NOT surfaced here. It lives in the persistent SIM
+// registry (`system/sim_registry.sh` + `hooks/use-sim-registry.ts`) and is read
+// for display through `status.json.sim_swap`; the watchdog endpoint no longer
+// owns a dismiss action.
+
+/**
+ * The save outcome, RETURNED rather than only stored. `error` state is set in
+ * the same tick, so a caller's closure still holds the pre-call value and the
+ * backend's reason was being dropped on every failure.
+ */
+export interface WatchdogSaveResult {
+  ok: boolean;
+  /** The backend's own sentence when it sent one. Already human-readable. */
+  message: string | null;
+  /** The rejected field's backend name, when the failure names one. */
+  field: string | null;
+}
+
+export interface UseWatchdogSettingsReturn {
+  settings: WatchdogSettings | null;
+  autoDisabled: boolean;
+  isLoading: boolean;
+  isSaving: boolean;
+  error: string | null;
+  saveSettings: (payload: WatchdogSavePayload) => Promise<WatchdogSaveResult>;
+  revertSim: () => Promise<boolean>;
+  refresh: () => void;
+}
+
+// ─── Hook ──────────────────────────────────────────────────────────────────
+
+export function useWatchdogSettings(): UseWatchdogSettingsReturn {
+  const [settings, setSettings] = useState<WatchdogSettings | null>(null);
+  const [autoDisabled, setAutoDisabled] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Fetch current settings + live status
+  // ---------------------------------------------------------------------------
+  const fetchSettings = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
+    setError(null);
+
+    try {
+      const resp = await authFetch(CGI_ENDPOINT);
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+      }
+
+      const json = await resp.json();
+      if (!mountedRef.current) return;
+
+      if (!json.success) {
+        setError(json.error || "Failed to fetch watchdog settings");
+        return;
+      }
+
+      const rawSettings = json.settings || {};
+      setSettings({
+        enabled: rawSettings.enabled === true || rawSettings.enabled === 1,
+        tier1_enabled: rawSettings.tier1_enabled === true || rawSettings.tier1_enabled === 1,
+        tier2_enabled: rawSettings.tier2_enabled === true || rawSettings.tier2_enabled === 1,
+        tier3_enabled: rawSettings.tier3_enabled === true || rawSettings.tier3_enabled === 1,
+        tier4_enabled: rawSettings.tier4_enabled === true || rawSettings.tier4_enabled === 1,
+        backup_sim_slot:
+          rawSettings.backup_sim_slot !== null && rawSettings.backup_sim_slot !== "" && rawSettings.backup_sim_slot !== undefined
+            ? Number(rawSettings.backup_sim_slot)
+            : null,
+        fail_threshold: Number(rawSettings.fail_threshold) || 5,
+        probe_interval: Number(rawSettings.probe_interval) || 5,
+        check_interval: Number(rawSettings.check_interval) || 10,
+        cooldown: Number(rawSettings.cooldown) || 60,
+        max_reboots_per_hour: Number(rawSettings.max_reboots_per_hour) || 3,
+      });
+      setAutoDisabled(json.auto_disabled === true);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to fetch watchdog settings"
+      );
+    } finally {
+      if (mountedRef.current && !silent) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSettings();
+    // Silent background refresh so the live status hero and counter strip stay
+    // current without flashing the skeleton on every tick.
+    const id = setInterval(() => fetchSettings(true), 30_000);
+    return () => clearInterval(id);
+  }, [fetchSettings]);
+
+  // ---------------------------------------------------------------------------
+  // Save settings
+  // ---------------------------------------------------------------------------
+  const saveSettings = useCallback(
+    async (payload: WatchdogSavePayload): Promise<WatchdogSaveResult> => {
+      setError(null);
+      setIsSaving(true);
+
+      try {
+        const resp = await authFetch(CGI_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+        }
+
+        const json = await resp.json();
+        if (!mountedRef.current) return { ok: false, message: null, field: null };
+
+        if (!json.success) {
+          // `error` is a machine token ("invalid_field"); `reason` is the
+          // sentence the two-pass validator wrote. Prefer the sentence.
+          const message =
+            typeof json.reason === "string" && json.reason
+              ? json.reason
+              : typeof json.error === "string" && json.error
+                ? json.error
+                : null;
+          setError(message ?? "Failed to save watchdog settings");
+          return {
+            ok: false,
+            message,
+            field: typeof json.field === "string" ? json.field : null,
+          };
+        }
+
+        // Silent re-fetch to sync state
+        await fetchSettings(true);
+        return { ok: true, message: null, field: null };
+      } catch (err) {
+        if (!mountedRef.current) return { ok: false, message: null, field: null };
+        const message =
+          err instanceof Error ? err.message : "Failed to save settings";
+        setError(message);
+        return { ok: false, message, field: null };
+      } finally {
+        if (mountedRef.current) {
+          setIsSaving(false);
+        }
+      }
+    },
+    [fetchSettings]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Request SIM revert (watchcat picks up the flag)
+  // ---------------------------------------------------------------------------
+  const revertSim = useCallback(async (): Promise<boolean> => {
+    try {
+      const resp = await authFetch(CGI_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "revert_sim" }),
+      });
+
+      if (!resp.ok) return false;
+
+      const json = await resp.json();
+      return json.success;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  return {
+    settings,
+    autoDisabled,
+    isLoading,
+    isSaving,
+    error,
+    saveSettings,
+    revertSim,
+    refresh: fetchSettings,
+  };
+}

@@ -1,0 +1,51 @@
+name: Build QManager-GO IPK for LBR20 (ARMv7)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, development ]
+
+jobs:
+  build-ipk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+
+      - name: Build Frontend Static Export
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile || bun install
+          bun run build
+          rm -rf ../backend/cmd/qmanager/dist
+          mkdir -p ../backend/cmd/qmanager/dist
+          cp -r out/* ../backend/cmd/qmanager/dist/
+
+      - name: Run Backend Tests
+        working-directory: backend
+        run: go test -count=1 ./...
+
+      - name: Cross-Compile ARMv7 Binary (arm_cortex-a7_neon-vfpv4)
+        working-directory: backend
+        run: |
+          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0             go build -trimpath -ldflags="-s -w" -o ../qmanager-armv7 ./cmd/qmanager
+
+      - name: Package OpenWrt IPK
+        run: |
+          chmod +x deploy/openwrt/build-ipk.sh
+          ./deploy/openwrt/build-ipk.sh qmanager-armv7 1.2.1-lbr20 arm_cortex-a7_neon-vfpv4
+
+      - name: Upload IPK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qmanager-lbr20-ipk
+          path: qmanager_1.2.1-lbr20_arm_cortex-a7_neon-vfpv4.ipk
