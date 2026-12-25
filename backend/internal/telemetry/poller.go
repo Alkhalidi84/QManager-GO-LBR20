@@ -639,7 +639,7 @@ func (p *Poller) poll() {
 	defer cancel()
 
 	p.pollCount++
-	if p.pollCount == 1 || p.pollCount%15 == 0 {
+	if (p.pollCount == 1 && (p.identity.Model == "" || p.identity.Model == "unknown")) || p.pollCount%15 == 0 {
 		if atomic.CompareAndSwapInt32(&p.queryIdentitiesActive, 0, 1) {
 			go func() {
 				defer atomic.StoreInt32(&p.queryIdentitiesActive, 0)
