@@ -433,10 +433,21 @@ const BandLockingComponent = () => {
             parent's clock. `h-full` on each cell so a card whose data has not
             landed matches its row-mates instead of sizing to its own content. */}
         <motion.div
-          className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2"
+          className={
+            !isPageLoading &&
+            supportedBands.nsa_nr5g.length === 0 &&
+            supportedBands.sa_nr5g.length === 0
+              ? "grid grid-cols-1 gap-4"
+              : "grid grid-cols-1 gap-4 @3xl/main:grid-cols-2"
+          }
           variants={staggerContainer}
         >
-          {BAND_CATEGORIES.map((category) => (
+          {BAND_CATEGORIES.filter(
+            (category) =>
+              category === "lte" ||
+              isPageLoading ||
+              supportedBands[category].length > 0,
+          ).map((category) => (
             <motion.div
               key={category}
               id={`band-locking-card-${category}`}

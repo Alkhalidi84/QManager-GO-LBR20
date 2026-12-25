@@ -538,7 +538,13 @@ const TowerLockingComponent = () => {
             referenced only by themselves and an offset correcting for a scroll
             that no longer happens. */}
         <motion.div
-          className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2"
+          className={
+            modemData &&
+            !modemData.device.supported_nsa_nr5g_bands?.trim() &&
+            !modemData.device.supported_sa_nr5g_bands?.trim()
+              ? "grid grid-cols-1 gap-4"
+              : "grid grid-cols-1 gap-4 @3xl/main:grid-cols-2"
+          }
           variants={staggerContainer}
         >
           <motion.div
@@ -558,6 +564,11 @@ const TowerLockingComponent = () => {
             />
           </motion.div>
 
+          {(!modemData ||
+            Boolean(
+              modemData.device.supported_nsa_nr5g_bands?.trim() ||
+                modemData.device.supported_sa_nr5g_bands?.trim(),
+            )) && (
           <motion.div
             variants={staggerItem}
             className="h-full *:data-[slot=card]:h-full"
@@ -579,6 +590,7 @@ const TowerLockingComponent = () => {
               onUnlock={tower.unlockNrSa}
             />
           </motion.div>
+          )}
         </motion.div>
       </motion.div>
     </div>

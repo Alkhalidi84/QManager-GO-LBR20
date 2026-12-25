@@ -9,7 +9,7 @@ jobs:
   build-ipk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -17,9 +17,11 @@ jobs:
           bun-version: latest
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
 
       - name: Build Frontend Static Export
         working-directory: frontend
@@ -37,7 +39,8 @@ jobs:
       - name: Cross-Compile ARMv7 Binary (arm_cortex-a7_neon-vfpv4)
         working-directory: backend
         run: |
-          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0             go build -trimpath -ldflags="-s -w" -o ../qmanager-armv7 ./cmd/qmanager
+          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 \
+            go build -trimpath -ldflags="-s -w" -o ../qmanager-armv7 ./cmd/qmanager
 
       - name: Package OpenWrt IPK
         run: |
@@ -45,7 +48,7 @@ jobs:
           ./deploy/openwrt/build-ipk.sh qmanager-armv7 1.2.1-lbr20 arm_cortex-a7_neon-vfpv4
 
       - name: Upload IPK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: qmanager-lbr20-ipk
           path: qmanager_1.2.1-lbr20_arm_cortex-a7_neon-vfpv4.ipk

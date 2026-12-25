@@ -195,14 +195,21 @@ func (h *CellularHandler) GetBands(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.poller != nil {
 		st := h.poller.GetStatus()
+		isEG18 := strings.Contains(strings.ToUpper(st.Device.Model), "EG18") ||
+			strings.Contains(strings.ToUpper(st.Device.Firmware), "EG18")
 		if s := splitBandString(st.Device.SupportedLTEBands); len(s) > 0 {
 			supported.LTEBands = s
 		}
-		if s := splitBandString(st.Device.SupportedNSABands); len(s) > 0 {
-			supported.NSANR5GBands = s
-		}
-		if s := splitBandString(st.Device.SupportedSABands); len(s) > 0 {
-			supported.SANR5GBands = s
+		if isEG18 {
+			supported.NSANR5GBands = []string{}
+			supported.SANR5GBands = []string{}
+		} else {
+			if s := splitBandString(st.Device.SupportedNSABands); len(s) > 0 {
+				supported.NSANR5GBands = s
+			}
+			if s := splitBandString(st.Device.SupportedSABands); len(s) > 0 {
+				supported.SANR5GBands = s
+			}
 		}
 	}
 
@@ -441,24 +448,36 @@ func (h *CellularHandler) LockBands(w http.ResponseWriter, r *http.Request) {
 					Error(w, http.StatusBadRequest, "Invalid LTE band selection")
 					return
 				}
-				wcdmaMask := "0x8d0"
-				tdsMask := "0x1"
+				stripHex := func(v string) string {
+					v = strings.Trim(strings.TrimSpace(v), "\"")
+					v = strings.TrimPrefix(v, "0x")
+					v = strings.TrimPrefix(v, "0X")
+					if v == "" {
+						return "0"
+					}
+					return strings.ToLower(v)
+				}
+				wcdmaMask := "8d0"
+				tdsMask := "1"
 				if curRes, curErr := h.engine.Exec(`AT+QCFG="band"`); curErr == nil && curRes != nil {
 					for _, line := range strings.Split(curRes.Raw, "\n") {
 						line = strings.TrimSpace(line)
 						if strings.HasPrefix(line, `+QCFG: "band"`) {
 							p := strings.Split(line, ",")
 							if len(p) >= 4 {
-								wcdmaMask = strings.TrimSpace(p[1])
-								tdsMask = strings.TrimSpace(p[3])
+								wcdmaMask = stripHex(p[1])
+								tdsMask = stripHex(p[3])
 							}
 						}
 					}
 				}
-				legacyCmd := fmt.Sprintf(`AT+QCFG="band",%s,0x%x,%s,1`, wcdmaMask, lteMask, tdsMask)
+				legacyCmd := fmt.Sprintf(`AT+QCFG="band",%s,%x,%s,1`, wcdmaMask, lteMask, tdsMask)
 				if _, legErr := h.engine.Exec(legacyCmd); legErr != nil {
-					Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed executing %s: %v", legacyCmd, legErr))
-					return
+					legacyCmd3 := fmt.Sprintf(`AT+QCFG="band",%s,%x,%s`, wcdmaMask, lteMask, tdsMask)
+					if _, legErr3 := h.engine.Exec(legacyCmd3); legErr3 != nil {
+						Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed executing %s: %v", legacyCmd3, legErr3))
+						return
+					}
 				}
 				continue
 			}

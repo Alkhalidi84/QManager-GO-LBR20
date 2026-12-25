@@ -84,13 +84,27 @@ func (h *CellularSettingsHandler) SetDelays(settle, retry time.Duration) {
 func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	compoundCmd := `AT+QUIMSLOT?;+CFUN?;+QNWPREFCFG="mode_pref";+QNWPREFCFG="nr5g_disable_mode";+QNWPREFCFG="roam_pref";+QSIMDET?;+QNWCFG="lte_ambr";+QNWCFG="nr5g_ambr"`
 	resp, err := h.engine.Exec(compoundCmd)
-	if err != nil || resp == nil {
-		JSON(w, http.StatusOK, map[string]interface{}{
-			"success": false,
-			"error":   "read_failed",
-			"message": "Unable to read cellular settings from modem",
-		})
-		return
+	rawOutput := ""
+	if err == nil && resp != nil {
+		rawOutput = resp.Raw
+	} else {
+		// Fallback for LTE-only Quectel modems (e.g. EG18-EA) that do not support QNWPREFCFG.
+		var sb strings.Builder
+		for _, q := range []string{"AT+CFUN?", "AT+QUIMSLOT?", `AT+QCFG="nwscanmode"`, `AT+QCFG="roamservice"`, "AT+QSIMDET?"} {
+			if r2, e2 := h.engine.Exec(q); e2 == nil && r2 != nil {
+				sb.WriteString(r2.Raw)
+				sb.WriteString("\n")
+			}
+		}
+		rawOutput = sb.String()
+		if strings.TrimSpace(rawOutput) == "" {
+			JSON(w, http.StatusOK, map[string]interface{}{
+				"success": false,
+				"error":   "read_failed",
+				"message": "Unable to read cellular settings from modem",
+			})
+			return
+		}
 	}
 
 	hasQuimslot := false
@@ -111,7 +125,7 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 		NR5G: []Nr5gAmbrEntry{},
 	}
 
-	lines := strings.Split(resp.Raw, "\n")
+	lines := strings.Split(rawOutput, "\n")
 	for _, l := range lines {
 		line := strings.TrimSpace(l)
 		if strings.HasPrefix(line, "+QUIMSLOT:") {
@@ -140,6 +154,25 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 			if len(parts) >= 2 {
 				if val, err := strconv.Atoi(strings.TrimSpace(parts[1])); err == nil {
 					settings.Nr5gMode = val
+				}
+			}
+		} else if strings.HasPrefix(line, `+QCFG: "nwscanmode"`) {
+			parts := strings.Split(line, ",")
+			if len(parts) >= 2 {
+				switch strings.TrimSpace(parts[1]) {
+				case "3":
+					settings.ModePref = "LTE"
+				case "2":
+					settings.ModePref = "WCDMA"
+				default:
+					settings.ModePref = "AUTO"
+				}
+			}
+		} else if strings.HasPrefix(line, `+QCFG: "roamservice"`) {
+			parts := strings.Split(line, ",")
+			if len(parts) >= 2 {
+				if val, err := strconv.Atoi(strings.TrimSpace(parts[1])); err == nil {
+					settings.RoamPref = val
 				}
 			}
 		} else if strings.HasPrefix(line, `+QNWPREFCFG: "roam_pref"`) {
@@ -344,7 +377,18 @@ func (h *CellularSettingsHandler) ApplySettings(w http.ResponseWriter, r *http.R
 	if req.ModePref != nil {
 		modePref := *req.ModePref
 		if _, err := h.engine.Exec(fmt.Sprintf(`AT+QNWPREFCFG="mode_pref",%s`, modePref)); err != nil {
-			failedFields = append(failedFields, "mode_pref")
+			mode := 0
+			switch strings.ToUpper(strings.TrimSpace(modePref)) {
+			case "LTE":
+				mode = 3
+			case "WCDMA":
+				mode = 2
+			}
+			if _, legErr := h.engine.Exec(fmt.Sprintf(`AT+QCFG="nwscanmode",%d,1`, mode)); legErr != nil {
+				failedFields = append(failedFields, "mode_pref")
+			} else {
+				appliedFields = append(appliedFields, "mode_pref")
+			}
 		} else {
 			appliedFields = append(appliedFields, "mode_pref")
 		}
@@ -362,7 +406,11 @@ func (h *CellularSettingsHandler) ApplySettings(w http.ResponseWriter, r *http.R
 	if req.RoamPref != nil {
 		roamPref := *req.RoamPref
 		if _, err := h.engine.Exec(fmt.Sprintf(`AT+QNWPREFCFG="roam_pref",%d`, roamPref)); err != nil {
-			failedFields = append(failedFields, "roam_pref")
+			if _, legErr := h.engine.Exec(fmt.Sprintf(`AT+QCFG="roamservice",%d,1`, roamPref)); legErr != nil {
+				failedFields = append(failedFields, "roam_pref")
+			} else {
+				appliedFields = append(appliedFields, "roam_pref")
+			}
 		} else {
 			appliedFields = append(appliedFields, "roam_pref")
 		}

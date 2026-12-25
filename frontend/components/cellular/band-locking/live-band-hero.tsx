@@ -266,7 +266,10 @@ export function LiveBandHero({
   // replaced could not be acted on.
   const postures = useMemo(
     () =>
-      BAND_CATEGORIES.map((category) => ({
+      BAND_CATEGORIES.filter(
+        (category) =>
+          category === "lte" || supportedBands[category].length > 0,
+      ).map((category) => ({
         category,
         posture: categoryPosture(
           lockedBands[category],
