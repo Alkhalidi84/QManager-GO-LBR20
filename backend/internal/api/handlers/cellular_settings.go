@@ -249,8 +249,7 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 
 	if !hasModePref {
 		if nwResp, nwErr := h.engine.Exec(`AT+QCFG="nwscanmode"`); nwErr == nil && nwResp != nil {
-			for _, l := range strings.Split(nwResp.Raw, "
-") {
+			for _, l := range strings.Split(nwResp.Raw, "\n") {
 				line := strings.TrimSpace(l)
 				if strings.HasPrefix(line, `+QCFG: "nwscanmode"`) {
 					parts := strings.Split(line, ",")
