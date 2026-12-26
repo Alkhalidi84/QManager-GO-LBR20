@@ -99,7 +99,7 @@ var (
 
 const (
 	tailscaleInitScript = "/etc/init.d/tailscale"
-	tailscaleInstallCmd = "opkg update && opkg install tailscale && /etc/init.d/tailscale enable && /etc/init.d/tailscale start"
+	tailscaleInstallCmd = "opkg update && opkg install --force-space tailscale && /etc/init.d/tailscale enable && /etc/init.d/tailscale start"
 )
 
 // TailscaleHandler manages Tailscale VPN daemon interactions on OpenWrt/ImmortalWrt.
@@ -558,9 +558,9 @@ func (h *TailscaleHandler) performInstallation() {
 		return
 	}
 
-	writeInstallProgress("running", "Installing Tailscale package", "Running opkg install tailscale")
+	writeInstallProgress("running", "Installing Tailscale package", "Running opkg install --force-space tailscale")
 	ctxInst, cancelInst := context.WithTimeout(context.Background(), 180*time.Second)
-	outInst, err := exec.CommandContext(ctxInst, "opkg", "install", "tailscale").CombinedOutput()
+	outInst, err := exec.CommandContext(ctxInst, "opkg", "install", "--force-space", "tailscale").CombinedOutput()
 	cancelInst()
 	if err != nil {
 		writeInstallProgress("error", "opkg install failed", strings.TrimSpace(string(outInst)))

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -26,9 +27,85 @@ var (
 
 // CustomDNSConfig represents stored DNS configuration.
 type CustomDNSConfig struct {
-	Enabled       bool     `json:"enabled"`
-	Servers       []string `json:"servers"`
-	IgnoreCarrier bool     `json:"ignore_carrier"`
+	Enabled        bool     `json:"enabled"`
+	Servers        []string `json:"servers"`
+	IgnoreCarrier  bool     `json:"ignore_carrier"`
+	BackupServers  []string `json:"backup_servers,omitempty"`
+	BackupNoResolv string   `json:"backup_noresolv,omitempty"`
+}
+
+func isOpenWrtUCI() bool {
+	if dnsmasqConfPath != "/etc/data/dnsmasq.conf" {
+		return false
+	}
+	if _, err := os.Stat("/sbin/uci"); err != nil {
+		return false
+	}
+	if _, err := os.Stat("/etc/config/dhcp"); err != nil {
+		return false
+	}
+	return true
+}
+
+func readUCIDnsmasqServers() ([]string, string) {
+	out, err := exec.Command("/sbin/uci", "-q", "get", "dhcp.@dnsmasq[0].server").Output()
+	var servers []string
+	if err == nil {
+		for _, tok := range strings.Fields(strings.TrimSpace(string(out))) {
+			tok = strings.Trim(tok, "'\"")
+			if tok != "" {
+				servers = append(servers, tok)
+			}
+		}
+	}
+	nrOut, _ := exec.Command("/sbin/uci", "-q", "get", "dhcp.@dnsmasq[0].noresolv").Output()
+	return servers, strings.TrimSpace(string(nrOut))
+}
+
+func applyUCIDnsmasq(cfg *CustomDNSConfig) error {
+	if cfg.Enabled && len(cfg.Servers) > 0 {
+		// Preserve existing local proxy DNS (e.g., 127.0.0.1#6053) before overriding
+		if len(cfg.BackupServers) == 0 && cfg.BackupNoResolv == "" {
+			curServers, curNoResolv := readUCIDnsmasqServers()
+			if len(curServers) > 0 {
+				cfg.BackupServers = curServers
+			}
+			if curNoResolv != "" {
+				cfg.BackupNoResolv = curNoResolv
+			}
+			_ = writeCustomDNSConfig(*cfg)
+		}
+		_ = exec.Command("/sbin/uci", "-q", "delete", "dhcp.@dnsmasq[0].server").Run()
+		for _, s := range cfg.Servers {
+			if err := exec.Command("/sbin/uci", "add_list", "dhcp.@dnsmasq[0].server="+s).Run(); err != nil {
+				return err
+			}
+		}
+		if cfg.IgnoreCarrier {
+			_ = exec.Command("/sbin/uci", "set", "dhcp.@dnsmasq[0].noresolv=1").Run()
+		} else {
+			_ = exec.Command("/sbin/uci", "set", "dhcp.@dnsmasq[0].noresolv=0").Run()
+		}
+	} else {
+		// Restore backed-up local proxy DNS (such as 127.0.0.1#6053) cleanly
+		_ = exec.Command("/sbin/uci", "-q", "delete", "dhcp.@dnsmasq[0].server").Run()
+		for _, s := range cfg.BackupServers {
+			_ = exec.Command("/sbin/uci", "add_list", "dhcp.@dnsmasq[0].server="+s).Run()
+		}
+		if cfg.BackupNoResolv != "" {
+			_ = exec.Command("/sbin/uci", "set", "dhcp.@dnsmasq[0].noresolv="+cfg.BackupNoResolv).Run()
+		} else if len(cfg.BackupServers) == 0 {
+			_ = exec.Command("/sbin/uci", "set", "dhcp.@dnsmasq[0].noresolv=0").Run()
+		}
+		cfg.BackupServers = nil
+		cfg.BackupNoResolv = ""
+		_ = writeCustomDNSConfig(*cfg)
+	}
+	if err := exec.Command("/sbin/uci", "commit", "dhcp").Run(); err != nil {
+		return err
+	}
+	_ = exec.Command("/etc/init.d/dnsmasq", "reload").Run()
+	return nil
 }
 
 // CustomDNSHandler manages custom upstream DNS servers.
@@ -48,24 +125,37 @@ func (h *CustomDNSHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 func (h *CustomDNSHandler) buildFullResponse() map[string]interface{} {
 	cfg := readCustomDNSConfig()
 
-	// Detect if dnsmasq exists
-	dnsmasqAvailable := true
-	if _, err := os.Stat("/etc/data/dnsmasq.conf"); os.IsNotExist(err) {
-		if _, err := os.Stat("/usr/bin/dnsmasq"); os.IsNotExist(err) {
-			dnsmasqAvailable = false
+	// Detect if dnsmasq exists (supports both Qualcomm /usr/bin/dnsmasq and OpenWrt/ImmortalWrt /usr/sbin/dnsmasq)
+	dnsmasqAvailable := false
+	for _, p := range []string{"/etc/data/dnsmasq.conf", "/usr/bin/dnsmasq", "/usr/sbin/dnsmasq", "/etc/dnsmasq.conf"} {
+		if _, err := os.Stat(p); err == nil {
+			dnsmasqAvailable = true
+			break
 		}
 	}
 
-	// Read carrier resolv.conf if available
+	// Read active upstream resolvers (UCI dhcp.@dnsmasq[0].server first on OpenWrt/ImmortalWrt, then resolv.conf)
 	carrierServers := make([]string, 0)
-	if data, err := os.ReadFile("/etc/resolv.conf"); err == nil {
-		lines := strings.Split(string(data), "\n")
-		for _, l := range lines {
-			l = strings.TrimSpace(l)
-			if strings.HasPrefix(l, "nameserver") {
-				parts := strings.Fields(l)
-				if len(parts) >= 2 {
-					carrierServers = append(carrierServers, parts[1])
+	if isOpenWrtUCI() {
+		uciServers, _ := readUCIDnsmasqServers()
+		if len(uciServers) > 0 {
+			carrierServers = append(carrierServers, uciServers...)
+		}
+	}
+	if len(carrierServers) == 0 {
+		for _, rpath := range []string{"/tmp/resolv.conf.d/resolv.conf.auto", "/etc/resolv.conf"} {
+			if data, err := os.ReadFile(rpath); err == nil {
+				for _, l := range strings.Split(string(data), "\n") {
+					l = strings.TrimSpace(l)
+					if strings.HasPrefix(l, "nameserver") {
+						parts := strings.Fields(l)
+						if len(parts) >= 2 {
+							carrierServers = append(carrierServers, parts[1])
+						}
+					}
+				}
+				if len(carrierServers) > 0 {
+					break
 				}
 			}
 		}
@@ -138,13 +228,20 @@ func (h *CustomDNSHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 
 	action, _ := rawBody["action"].(string)
 	if action == "clear" {
+		prev := readCustomDNSConfig()
 		cfg := CustomDNSConfig{
-			Enabled:       false,
-			Servers:       []string{},
-			IgnoreCarrier: false,
+			Enabled:        false,
+			Servers:        []string{},
+			IgnoreCarrier:  false,
+			BackupServers:  prev.BackupServers,
+			BackupNoResolv: prev.BackupNoResolv,
 		}
 		_ = writeCustomDNSConfig(cfg)
-		_ = updateDnsmasqConf(cfg)
+		if isOpenWrtUCI() {
+			_ = applyUCIDnsmasq(&cfg)
+		} else {
+			_ = updateDnsmasqConf(cfg)
+		}
 		applied := h.buildFullResponse()
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
@@ -232,10 +329,13 @@ func (h *CustomDNSHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	prev := readCustomDNSConfig()
 	cfg := CustomDNSConfig{
-		Enabled:       enabled,
-		Servers:       validServers,
-		IgnoreCarrier: ignoreCarrier,
+		Enabled:        enabled,
+		Servers:        validServers,
+		IgnoreCarrier:  ignoreCarrier,
+		BackupServers:  prev.BackupServers,
+		BackupNoResolv: prev.BackupNoResolv,
 	}
 
 	if err := writeCustomDNSConfig(cfg); err != nil {
@@ -247,11 +347,17 @@ func (h *CustomDNSHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := updateDnsmasqConf(cfg); err != nil {
+	var applyErr error
+	if isOpenWrtUCI() {
+		applyErr = applyUCIDnsmasq(&cfg)
+	} else {
+		applyErr = updateDnsmasqConf(cfg)
+	}
+	if applyErr != nil {
 		JSON(w, http.StatusInternalServerError, map[string]interface{}{
 			"success": false,
 			"ok":      false,
-			"error":   fmt.Sprintf("Failed to update dnsmasq.conf: %v", err),
+			"error":   fmt.Sprintf("Failed to update dnsmasq: %v", applyErr),
 		})
 		return
 	}

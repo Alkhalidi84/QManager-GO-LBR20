@@ -136,7 +136,11 @@ const PROVIDER_BY_ADDRESS: Record<string, string> = {
 };
 
 function providerFor(address: string): string | undefined {
-  return PROVIDER_BY_ADDRESS[address.trim().toLowerCase()];
+  const normalized = address.trim().toLowerCase();
+  if (normalized === "127.0.0.1#6053" || normalized.startsWith("127.0.0.1#")) {
+    return "Local DNS Proxy";
+  }
+  return PROVIDER_BY_ADDRESS[normalized];
 }
 
 /**
