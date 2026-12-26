@@ -260,7 +260,7 @@ export function SignalStatusCard({
   }
 
   return (
-    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+    <Card className={cn(CARD_SHELL, "relative flex h-full flex-col overflow-hidden")}>
       <div
         aria-hidden="true"
         className={cn(
@@ -270,7 +270,7 @@ export function SignalStatusCard({
             : "from-[#7C3AED] via-[#A855F7] to-[#06B6D4]",
         )}
       />
-      <SignalCardHeader title={title} />
+      <SignalCardHeader title={displayTitle} subtitle={displaySubtitle} />
 
       <div className="flex items-center justify-between gap-3">
         {/* `min-w-0` + `truncate`: these two cards sit side by side, and neither
@@ -339,43 +339,24 @@ export function SignalStatusCard({
           simply absent from the set and the cascade opens on the first real
           measurement instead of on a silent slot. */}
       {isMultiBand ? (
-        <div className="overflow-x-auto">
-          <div className="grid min-w-0 grid-cols-[72px_1fr] gap-2">
-            {/* Metric labels column */}
-            <div className="flex flex-col rounded-tile border border-border/50 bg-[#0D131F]/65 px-2.5 py-2 text-[11px] font-medium text-on-surface-variant">
-              <div className="flex h-9 items-center">Band</div>
-              <div className="flex h-8 items-center border-t border-border/30">EARFCN</div>
-              <div className="flex h-8 items-center border-t border-border/30">PCI</div>
-              <div className="flex h-11 items-center border-t border-border/30">RSRP</div>
-              <div className="flex h-11 items-center border-t border-border/30">RSRQ</div>
-              <div className="flex h-11 items-center border-t border-border/30">RSSI</div>
-              <div className="flex h-11 items-center border-t border-border/30">SINR</div>
-            </div>
-
-            {/* Dynamic per-band columns (2 cols for 2CA, 3 cols for 3CA, 4 cols for 4CA+) */}
+        <div className="flex flex-1 flex-col overflow-x-auto">
+          <div className="flex flex-1 flex-col overflow-hidden rounded-tile border border-border/55 bg-[#0B101B]/85">
+            {/* Band column headers row */}
             <div
-              className={cn(
-                "grid gap-2",
-                familyCarriers.length === 2
-                  ? "grid-cols-2"
-                  : familyCarriers.length === 3
-                    ? "grid-cols-3"
-                    : "grid-cols-2 sm:grid-cols-4",
-              )}
+              className="grid border-b border-border/40 bg-[#0F1626]/90"
+              style={{
+                gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+              }}
             >
+              <div className="flex items-center px-3 py-2.5 text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                Band
+              </div>
               {familyCarriers.map((c, idx) => {
                 const col = BAND_COL_PALETTE[idx % BAND_COL_PALETTE.length];
-                const rsrpQ = getSignalQuality(c.rsrp, RSRP_THRESHOLDS);
-                const rsrqQ = getSignalQuality(c.rsrq, RSRQ_THRESHOLDS);
-                const rssiQ = getSignalQuality(c.rssi, RSSI_THRESHOLDS);
-                const sinrQ = getSignalQuality(c.sinr, SINR_THRESHOLDS);
                 return (
                   <div
-                    key={`${c.band}-${c.type}-${c.earfcn ?? idx}`}
-                    className={cn(
-                      "relative flex min-w-0 flex-col overflow-hidden rounded-tile border px-2.5 py-2 font-mono text-xs tabular-nums",
-                      col.border,
-                    )}
+                    key={`hdr-${c.band}-${c.type}-${c.earfcn ?? idx}`}
+                    className="relative flex items-center justify-center border-l border-border/30 px-2 py-2.5"
                   >
                     <div
                       aria-hidden="true"
@@ -384,76 +365,184 @@ export function SignalStatusCard({
                         col.topBar,
                       )}
                     />
-                    {/* Band + PCC/SCC pill */}
-                    <div className="flex h-9 items-center justify-center">
-                      <span
-                        className={cn(
-                          "truncate rounded-pill border px-2 py-0.5 text-[11px] font-semibold",
-                          col.pill,
-                        )}
-                      >
-                        {c.band} {c.type}
-                      </span>
-                    </div>
-                    {/* EARFCN */}
-                    <div className="flex h-8 items-center justify-end border-t border-border/30 font-semibold text-foreground">
-                      {c.earfcn ?? ABSENT}
-                    </div>
-                    {/* PCI */}
-                    <div className="flex h-8 items-center justify-end border-t border-border/30 font-semibold text-foreground">
-                      {c.pci ?? ABSENT}
-                    </div>
-                    {/* RSRP + bar */}
-                    <div className="flex h-11 flex-col justify-center gap-1 border-t border-border/30">
-                      <span className="text-right text-[11px] font-semibold text-foreground">
+                    <span
+                      className={cn(
+                        "truncate rounded-pill border px-2.5 py-0.5 font-mono text-[11px] font-semibold",
+                        col.pill,
+                      )}
+                    >
+                      {c.band} {c.type}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Unified 6-row telemetry matrix: flex-1 guarantees exact row alignment & zero vertical dead space */}
+            <div className="grid flex-1 grid-rows-6 divide-y divide-border/30">
+              {/* Row 1: EARFCN */}
+              <div
+                className="grid items-center"
+                style={{
+                  gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="px-3 py-2 text-[11px] font-medium text-on-surface-variant">
+                  EARFCN
+                </div>
+                {familyCarriers.map((c, idx) => (
+                  <div
+                    key={`earfcn-${c.band}-${idx}`}
+                    className="flex h-full items-center justify-end border-l border-border/25 px-3 py-2 font-mono text-xs font-semibold tabular-nums text-foreground"
+                  >
+                    {c.earfcn ?? ABSENT}
+                  </div>
+                ))}
+              </div>
+
+              {/* Row 2: PCI */}
+              <div
+                className="grid items-center bg-white/[0.015]"
+                style={{
+                  gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="px-3 py-2 text-[11px] font-medium text-on-surface-variant">
+                  PCI
+                </div>
+                {familyCarriers.map((c, idx) => (
+                  <div
+                    key={`pci-${c.band}-${idx}`}
+                    className="flex h-full items-center justify-end border-l border-border/25 px-3 py-2 font-mono text-xs font-semibold tabular-nums text-foreground"
+                  >
+                    {c.pci ?? ABSENT}
+                  </div>
+                ))}
+              </div>
+
+              {/* Row 3: RSRP */}
+              <div
+                className="grid items-center"
+                style={{
+                  gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="px-3 py-2 text-[11px] font-medium text-on-surface-variant">
+                  RSRP
+                </div>
+                {familyCarriers.map((c, idx) => {
+                  const q = getSignalQuality(c.rsrp, RSRP_THRESHOLDS);
+                  return (
+                    <div
+                      key={`rsrp-${c.band}-${idx}`}
+                      className="flex h-full flex-col justify-center gap-1.5 border-l border-border/25 px-3 py-2"
+                    >
+                      <span className="text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                         {c.rsrp != null ? `${c.rsrp} dBm` : ABSENT}
                       </span>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
                         <div
-                          className={cn("h-full rounded-full transition-all", qualityBarColor(rsrpQ))}
+                          className={cn("h-full rounded-full transition-all", qualityBarColor(q))}
                           style={{ width: `${metricFillPct(c.rsrp, RSRP_THRESHOLDS)}%` }}
                         />
                       </div>
                     </div>
-                    {/* RSRQ + bar */}
-                    <div className="flex h-11 flex-col justify-center gap-1 border-t border-border/30">
-                      <span className="text-right text-[11px] font-semibold text-foreground">
+                  );
+                })}
+              </div>
+
+              {/* Row 4: RSRQ */}
+              <div
+                className="grid items-center bg-white/[0.015]"
+                style={{
+                  gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="px-3 py-2 text-[11px] font-medium text-on-surface-variant">
+                  RSRQ
+                </div>
+                {familyCarriers.map((c, idx) => {
+                  const q = getSignalQuality(c.rsrq, RSRQ_THRESHOLDS);
+                  return (
+                    <div
+                      key={`rsrq-${c.band}-${idx}`}
+                      className="flex h-full flex-col justify-center gap-1.5 border-l border-border/25 px-3 py-2"
+                    >
+                      <span className="text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                         {c.rsrq != null ? `${c.rsrq} dB` : ABSENT}
                       </span>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
                         <div
-                          className={cn("h-full rounded-full transition-all", qualityBarColor(rsrqQ))}
+                          className={cn("h-full rounded-full transition-all", qualityBarColor(q))}
                           style={{ width: `${metricFillPct(c.rsrq, RSRQ_THRESHOLDS)}%` }}
                         />
                       </div>
                     </div>
-                    {/* RSSI + bar */}
-                    <div className="flex h-11 flex-col justify-center gap-1 border-t border-border/30">
-                      <span className="text-right text-[11px] font-semibold text-foreground">
+                  );
+                })}
+              </div>
+
+              {/* Row 5: RSSI */}
+              <div
+                className="grid items-center"
+                style={{
+                  gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="px-3 py-2 text-[11px] font-medium text-on-surface-variant">
+                  RSSI
+                </div>
+                {familyCarriers.map((c, idx) => {
+                  const q = getSignalQuality(c.rssi, RSSI_THRESHOLDS);
+                  return (
+                    <div
+                      key={`rssi-${c.band}-${idx}`}
+                      className="flex h-full flex-col justify-center gap-1.5 border-l border-border/25 px-3 py-2"
+                    >
+                      <span className="text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                         {c.rssi != null ? `${c.rssi} dBm` : ABSENT}
                       </span>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
                         <div
-                          className={cn("h-full rounded-full transition-all", qualityBarColor(rssiQ))}
+                          className={cn("h-full rounded-full transition-all", qualityBarColor(q))}
                           style={{ width: `${metricFillPct(c.rssi, RSSI_THRESHOLDS)}%` }}
                         />
                       </div>
                     </div>
-                    {/* SINR + bar */}
-                    <div className="flex h-11 flex-col justify-center gap-1 border-t border-border/30">
-                      <span className="text-right text-[11px] font-semibold text-foreground">
+                  );
+                })}
+              </div>
+
+              {/* Row 6: SINR */}
+              <div
+                className="grid items-center bg-white/[0.015]"
+                style={{
+                  gridTemplateColumns: `72px repeat(${familyCarriers.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="px-3 py-2 text-[11px] font-medium text-on-surface-variant">
+                  SINR
+                </div>
+                {familyCarriers.map((c, idx) => {
+                  const q = getSignalQuality(c.sinr, SINR_THRESHOLDS);
+                  return (
+                    <div
+                      key={`sinr-${c.band}-${idx}`}
+                      className="flex h-full flex-col justify-center gap-1.5 border-l border-border/25 px-3 py-2"
+                    >
+                      <span className="text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                         {c.sinr != null ? `${c.sinr} dB` : ABSENT}
                       </span>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
                         <div
-                          className={cn("h-full rounded-full transition-all", qualityBarColor(sinrQ))}
+                          className={cn("h-full rounded-full transition-all", qualityBarColor(q))}
                           style={{ width: `${metricFillPct(c.sinr, SINR_THRESHOLDS)}%` }}
                         />
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
