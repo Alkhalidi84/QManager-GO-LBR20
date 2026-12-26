@@ -469,8 +469,7 @@ func parseIptablesPackets(output string) int64 {
 
 // parseNftPackets extracts packet count from nftables counter output.
 func parseNftPackets(output string) int64 {
-	for _, l := range strings.Split(output, "
-") {
+	for _, l := range strings.Split(output, "\n") {
 		if strings.Contains(l, "redirect to :"+DPIPort) || strings.Contains(l, "packets ") {
 			fields := strings.Fields(l)
 			for i := 0; i < len(fields)-1; i++ {
