@@ -140,6 +140,7 @@ const HomeComponent = () => {
               <SignalStatusCard
                 family="lte"
                 isLoading={isLoading}
+                carriers={carrierComponents}
                 cellIdentity={{
                   enodebId: data?.lte?.enodeb_id,
                   sectorId: data?.lte?.sector_id,

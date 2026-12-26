@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 
-import type { LteStatus, NrStatus } from "@/types/modem-status";
+import type { LteStatus, NrStatus, SignalThresholds } from "@/types/modem-status";
 import {
   RSRP_THRESHOLDS,
   RSRQ_THRESHOLDS,
@@ -54,6 +54,15 @@ import {
  * the call site: it is a function of `family` exactly like the rows are, and
  * two places deriving it is two places to translate it.
  */
+export const RSSI_THRESHOLDS: SignalThresholds = {
+  excellent: -65,
+  good: -75,
+  fair: -85,
+  poor: -95,
+  floor: -110,
+  range: { min: -110, max: -45 },
+};
+
 export interface SignalCardModel {
   title: string;
   state: string;
@@ -189,7 +198,12 @@ export function buildSignalRows(
       // has no good-or-bad reading on its own — a strong RSSI beside a weak
       // RSRQ is a congested cell, not a healthy one. Untinted, ungauged, and
       // announced with no quality word.
-      { label: t("signal_status.rssi"), value: fmt(lte?.rssi, "dBm") },
+      {
+        label: t("signal_status.rssi"),
+        value: fmt(lte?.rssi, "dBm"),
+        rawValue: lte?.rssi ?? null,
+        thresholds: RSSI_THRESHOLDS,
+      },
       ...trio.slice(2),
     ],
   };

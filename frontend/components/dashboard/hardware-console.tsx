@@ -126,19 +126,19 @@ export function HardwareConsole({
               alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
               className="h-full w-full object-contain object-center select-none"
             />
-            {/* Pixel-exact traffic-reactive glow masked strictly to the original PCB circuit traces */}
-            {rxActive && (
-              <div
-                aria-hidden="true"
-                className="qm-pcb-mask-layer qm-pcb-sweep-rx pointer-events-none absolute inset-0 mix-blend-screen"
-                style={{ "--qm-pulse-dur": `${rxDurSec.toFixed(2)}s` } as React.CSSProperties}
-              />
-            )}
+            {/* Dual-lane pixel-exact PCB traffic glow: Upper bundle = TX (Upload, L->R), Lower bundle = RX (Download, R->L) */}
             {txActive && (
               <div
                 aria-hidden="true"
-                className="qm-pcb-mask-layer qm-pcb-sweep-tx pointer-events-none absolute inset-0 opacity-90 mix-blend-screen"
+                className="qm-pcb-mask-upper qm-pcb-laser-tx pointer-events-none absolute inset-0 mix-blend-screen"
                 style={{ "--qm-pulse-dur": `${txDurSec.toFixed(2)}s` } as React.CSSProperties}
+              />
+            )}
+            {rxActive && (
+              <div
+                aria-hidden="true"
+                className="qm-pcb-mask-lower qm-pcb-laser-rx pointer-events-none absolute inset-0 mix-blend-screen"
+                style={{ "--qm-pulse-dur": `${rxDurSec.toFixed(2)}s` } as React.CSSProperties}
               />
             )}
           </div>
