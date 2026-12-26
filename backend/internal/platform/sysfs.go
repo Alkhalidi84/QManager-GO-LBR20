@@ -333,7 +333,7 @@ func GetInterfaceIP(ifaceName string) (ipv4, ipv6 string) {
 
 // GetDefaultGatewayIP scans active local interfaces (bridge0, eth0, ecm0, rndis0) for an IP address.
 func GetDefaultGatewayIP() string {
-	candidates := []string{"bridge0", "br0", "eth0", "ecm0", "rndis0", "usb0"}
+	candidates := []string{"br-lan", "bridge0", "br0", "eth0", "ecm0", "rndis0", "usb0"}
 	for _, name := range candidates {
 		ip4, _ := GetInterfaceIP(name)
 		if ip4 != "" {
@@ -349,7 +349,7 @@ func GetDefaultGatewayIP() string {
 				continue
 			}
 			ip4, _ := GetInterfaceIP(iface.Name)
-			if ip4 != "" && !strings.HasPrefix(iface.Name, "rmnet") {
+			if ip4 != "" && !strings.HasPrefix(iface.Name, "rmnet") && !strings.HasPrefix(iface.Name, "wwan") {
 				return ip4
 			}
 		}

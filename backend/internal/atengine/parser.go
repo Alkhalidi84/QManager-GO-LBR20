@@ -291,7 +291,7 @@ func ParseQCAINFO(raw string) []CarrierComponent {
 		}
 
 		// Example: "PCC",1675,100,"LTE BAND 3",1,218,-85,-9,-62,18
-		role := parts[0]
+		role := strings.ToUpper(parts[0])
 		earfcn, _ := strconv.Atoi(parts[1])
 		rawBW := parts[2]
 		bandStr := parts[3]
@@ -704,7 +704,61 @@ func ParseCOPS(raw string) string {
 	if secondQuote == -1 {
 		return ""
 	}
-	return strings.TrimSpace(line[firstQuote+1 : firstQuote+1+secondQuote])
+	return DedupeCarrierName(strings.TrimSpace(line[firstQuote+1 : firstQuote+1+secondQuote]))
+}
+
+// DedupeCarrierName collapses exact duplicated carrier strings such as
+// "oodi - zain IQ oodi - zain IQ" into "oodi - zain IQ".
+func DedupeCarrierName(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	words := strings.Fields(s)
+	if len(words) >= 2 && len(words)%2 == 0 {
+		half := len(words) / 2
+		first := strings.Join(words[:half], " ")
+		second := strings.Join(words[half:], " ")
+		if strings.EqualFold(first, second) {
+			return first
+		}
+	}
+	return s
+}
+
+// ParseCGCONTRDP parses +CGCONTRDP (quoted or unquoted fields on EG18/RM520N)
+// returning active APN and DNS servers.
+func ParseCGCONTRDP(raw string) (apn, primaryDNS, secondaryDNS string, dnsServers []string) {
+	for _, l := range strings.Split(raw, "\n") {
+		line := strings.TrimSpace(l)
+		if !strings.HasPrefix(line, "+CGCONTRDP:") {
+			continue
+		}
+		trimmed := strings.TrimSpace(strings.TrimPrefix(line, "+CGCONTRDP:"))
+		parts := parseCSVLine(trimmed)
+		if len(parts) >= 3 && apn == "" {
+			apn = strings.Trim(strings.TrimSpace(parts[2]), "\"")
+		}
+		// +CGCONTRDP: <cid>,<bearer_id>,<apn>,<local_addr>,<gw_addr>,<dns1>,<dns2>
+		if len(parts) >= 6 {
+			d1 := strings.Trim(strings.TrimSpace(parts[5]), "\"")
+			if d1 != "" && d1 != "0.0.0.0" {
+				primaryDNS = d1
+				dnsServers = append(dnsServers, d1)
+			}
+		}
+		if len(parts) >= 7 {
+			d2 := strings.Trim(strings.TrimSpace(parts[6]), "\"")
+			if d2 != "" && d2 != "0.0.0.0" && d2 != primaryDNS {
+				secondaryDNS = d2
+				dnsServers = append(dnsServers, d2)
+			}
+		}
+		if apn != "" || len(dnsServers) > 0 {
+			break
+		}
+	}
+	return apn, primaryDNS, secondaryDNS, dnsServers
 }
 
 // ParseCPIN extracts SIM PIN status from `+CPIN: ...` response.

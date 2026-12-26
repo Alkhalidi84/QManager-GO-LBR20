@@ -179,9 +179,12 @@ function connectSSE() {
 
         let isStale = false;
         if (json.timestamp) {
-          const modemTime = new Date(json.timestamp).getTime();
-          if (!isNaN(modemTime)) {
-            const ageSeconds = (Date.now() - modemTime) / 1000;
+          const rawTs = Number(json.timestamp);
+          const modemTimeMs = !isNaN(rawTs)
+            ? (rawTs > 1e12 ? rawTs : rawTs * 1000)
+            : new Date(json.timestamp).getTime();
+          if (!isNaN(modemTimeMs)) {
+            const ageSeconds = (Date.now() - modemTimeMs) / 1000;
             isStale = ageSeconds > STALE_THRESHOLD_SECONDS;
           }
         }

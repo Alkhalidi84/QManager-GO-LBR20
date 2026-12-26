@@ -21,7 +21,19 @@ export default function AntennaStatistics() {
   // on it would swap the two cards past each other mid-read, with no motion,
   // because both slots hold the same component type and React re-renders
   // rather than remounts. The registered network type is the stable fact.
-  const nrFirst = data?.network?.type === "5G-SA";
+  const modelUpper = (data?.device?.model ?? "").toUpperCase();
+  const isLteOnly =
+    modelUpper.startsWith("EG18") ||
+    modelUpper.startsWith("EG12") ||
+    modelUpper.startsWith("EP06") ||
+    modelUpper.startsWith("EC25") ||
+    modelUpper.startsWith("EM12") ||
+    modelUpper.startsWith("EM06") ||
+    (Boolean(data?.device?.supported_lte_bands) &&
+      !data?.device?.supported_nsa_nr5g_bands &&
+      !data?.device?.supported_sa_nr5g_bands);
+
+  const nrFirst = !isLteOnly && data?.network?.type === "5G-SA";
 
   // The first fetch never landed. Distinct from "the radio reported nothing":
   // one is a dead path to the device, the other is a real reading of silence,
@@ -78,11 +90,10 @@ export default function AntennaStatistics() {
             <ContextTiles signal={signal} mimo={data?.device?.mimo ?? null} />
           </motion.div>
 
-          <motion.div className={CARD_GRID} variants={staggerContainer}>
-            {/* Keyed by which radio occupies the slot, so a genuine RAT change
-                REMOUNTS the card instead of re-rendering the same component
-                type with swapped contents. Without the key the two cards'
-                contents would teleport past each other with no motion at all. */}
+          <motion.div
+            className={isLteOnly ? "grid grid-cols-1 gap-5" : CARD_GRID}
+            variants={staggerContainer}
+          >
             <motion.div
               key={nrFirst ? "nr" : "lte"}
               variants={staggerItem}
@@ -90,13 +101,15 @@ export default function AntennaStatistics() {
             >
               {nrFirst ? nrCard : lteCard}
             </motion.div>
-            <motion.div
-              key={nrFirst ? "lte" : "nr"}
-              variants={staggerItem}
-              className="h-full *:data-[slot=card]:h-full"
-            >
-              {nrFirst ? lteCard : nrCard}
-            </motion.div>
+            {!isLteOnly && (
+              <motion.div
+                key={nrFirst ? "lte" : "nr"}
+                variants={staggerItem}
+                className="h-full *:data-[slot=card]:h-full"
+              >
+                {nrFirst ? lteCard : nrCard}
+              </motion.div>
+            )}
           </motion.div>
         </>
       )}

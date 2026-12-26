@@ -539,7 +539,7 @@ export default function BandwidthPage() {
           {/* Today */}
           <Card className={CARD_SHELL}>
             <div className="flex items-center justify-between text-on-surface-variant text-xs">
-              <span className="font-semibold uppercase tracking-wider">Today (Hari Ini)</span>
+              <span className="font-semibold uppercase tracking-wider">Today</span>
               <ClockIcon className="size-4" />
             </div>
             <div className="mt-2">
@@ -557,7 +557,7 @@ export default function BandwidthPage() {
           {/* Yesterday */}
           <Card className={CARD_SHELL}>
             <div className="flex items-center justify-between text-on-surface-variant text-xs">
-              <span className="font-semibold uppercase tracking-wider">Yesterday (Kemarin)</span>
+              <span className="font-semibold uppercase tracking-wider">Yesterday</span>
               <CalendarIcon className="size-4" />
             </div>
             <div className="mt-2">
@@ -575,7 +575,7 @@ export default function BandwidthPage() {
           {/* Last 7 Days */}
           <Card className={CARD_SHELL}>
             <div className="flex items-center justify-between text-on-surface-variant text-xs">
-              <span className="font-semibold uppercase tracking-wider">Last 7 Days (7 Hari)</span>
+              <span className="font-semibold uppercase tracking-wider">Last 7 Days</span>
               <TrendingUpIcon className="size-4" />
             </div>
             <div className="mt-2">
@@ -598,7 +598,7 @@ export default function BandwidthPage() {
           {/* This Month */}
           <Card className={CARD_SHELL}>
             <div className="flex items-center justify-between text-on-surface-variant text-xs">
-              <span className="font-semibold uppercase tracking-wider">This Month (Bulan Ini)</span>
+              <span className="font-semibold uppercase tracking-wider">This Month</span>
               <HardDriveIcon className="size-4" />
             </div>
             <div className="mt-2">

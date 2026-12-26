@@ -87,6 +87,11 @@ func (h *CustomDNSHandler) buildFullResponse() map[string]interface{} {
 		currentUpstream = make([]string, 0)
 	}
 
+	dnsMode := "LOCAL"
+	if _, err := os.Stat("/etc/data/mobileap_cfg.xml"); os.IsNotExist(err) && dnsmasqAvailable {
+		dnsMode = "PROXY"
+	}
+
 	return map[string]interface{}{
 		"success":            true,
 		"ok":                 true,
@@ -94,8 +99,8 @@ func (h *CustomDNSHandler) buildFullResponse() map[string]interface{} {
 		"ignore_carrier":     cfg.IgnoreCarrier,
 		"ignoreCarrier":      cfg.IgnoreCarrier,
 		"servers":            servers,
-		"dns_mode":           "LOCAL",
-		"dnsMode":            "LOCAL",
+		"dns_mode":           dnsMode,
+		"dnsMode":            dnsMode,
 		"dnsmasq_available":  dnsmasqAvailable,
 		"available":          dnsmasqAvailable,
 		"max_resolvers":      maxDNSServers,

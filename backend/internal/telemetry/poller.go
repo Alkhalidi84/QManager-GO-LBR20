@@ -288,6 +288,10 @@ type Poller struct {
 	iccid             string
 	phoneNumber       string
 	carrier           string
+	apn               string
+	primaryDNS        string
+	secondaryDNS      string
+	dnsServers        []string
 	simStatus         string
 	cfun              int
 	lteTA             *int
@@ -491,8 +495,26 @@ func (p *Poller) queryIdentities(ctx context.Context) {
 	}
 	if res, err := runCmd("AT+COPS?"); err == nil {
 		if cops := atengine.ParseCOPS(res.Raw); cops != "" {
-			p.carrier = cops
+			p.carrier = atengine.DedupeCarrierName(cops)
 		}
+	}
+	if res, err := runCmd("AT+CGCONTRDP"); err == nil {
+		apn, d1, d2, servers := atengine.ParseCGCONTRDP(res.Raw)
+		if apn != "" {
+			p.apn = apn
+		}
+		if len(servers) > 0 {
+			p.primaryDNS = d1
+			p.secondaryDNS = d2
+			p.dnsServers = servers
+		}
+	}
+	modelUpper := strings.ToUpper(p.identity.Model)
+	if strings.HasPrefix(modelUpper, "EG18") || strings.HasPrefix(modelUpper, "EG12") ||
+		strings.HasPrefix(modelUpper, "EP06") || strings.HasPrefix(modelUpper, "EC25") ||
+		strings.HasPrefix(modelUpper, "EM12") || strings.HasPrefix(modelUpper, "EM06") {
+		p.supportedNSABands = ""
+		p.supportedSABands = ""
 	}
 	if p.supportedLTEBands == "" || p.supportedLTEBands == DefaultSupportedLTEBands {
 		if res, err := runCmd(`AT+QNWPREFCFG="policy_band"`); err == nil {
@@ -981,6 +1003,12 @@ func (p *Poller) poll() {
 			status.Network.MNC = cell.MNC
 			status.Network.Registered = status.Online
 			status.Network.ServiceStatus = serviceStatus
+			status.Network.APN = p.apn
+			status.Network.PrimaryDNS = p.primaryDNS
+			status.Network.SecondaryDNS = p.secondaryDNS
+			if len(p.dnsServers) > 0 {
+				status.Network.DNSServers = append([]string(nil), p.dnsServers...)
+			}
 		}
 	}
 

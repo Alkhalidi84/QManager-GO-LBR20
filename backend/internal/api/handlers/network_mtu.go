@@ -121,7 +121,14 @@ func (h *NetworkMTUHandler) SetMTU(w http.ResponseWriter, r *http.Request) {
 }
 
 func getCurrentWANMTU() (int, error) {
-	// Look at /sys/class/net/rmnet_ipa0/mtu first
+	// Look at OpenWrt wwan0 or Qualcomm rmnet_ipa0 first
+	for _, candidate := range []string{"/sys/class/net/wwan0/mtu", "/sys/class/net/rmnet_ipa0/mtu"} {
+		if data, err := os.ReadFile(candidate); err == nil {
+			if val, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && val > 0 {
+				return val, nil
+			}
+		}
+	}
 	if data, err := os.ReadFile("/sys/class/net/rmnet_ipa0/mtu"); err == nil {
 		if val, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && val > 0 {
 			return val, nil
@@ -145,9 +152,11 @@ func getCurrentWANMTU() (int, error) {
 }
 
 func applyMTUToInterfaces(mtu int) error {
-	// 1. Native Syscall to rmnet_ipa0
-	if _, err := os.Stat("/sys/class/net/rmnet_ipa0"); err == nil {
-		_ = platform.SetInterfaceMTU("rmnet_ipa0", mtu)
+	// 1. Native Syscall to wwan0 and rmnet_ipa0
+	for _, ifaceName := range []string{"wwan0", "rmnet_ipa0"} {
+		if _, err := os.Stat("/sys/class/net/" + ifaceName); err == nil {
+			_ = platform.SetInterfaceMTU(ifaceName, mtu)
+		}
 	}
 
 	// 2. Native Syscall to rmnet_data*

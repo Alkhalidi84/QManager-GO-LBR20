@@ -147,18 +147,34 @@ func (h *CellularApnHandler) GetAPN(w http.ResponseWriter, r *http.Request) {
 		internetCid = 1
 	}
 
+	negotiatedApn := parseNegotiatedApnForCid(contrdpResp.Raw, internetCid)
+	configuredApn := storedSetting.Apn
+	configuredPdp := storedSetting.PdpType
+	if configuredApn == "" {
+		for _, prof := range profiles {
+			if prof.Index == internetCid && prof.Apn != "" {
+				configuredApn = prof.Apn
+				if prof.PdpType != "" {
+					configuredPdp = prof.PdpType
+				}
+				break
+			}
+		}
+	}
+
 	resp := map[string]interface{}{
-		"success":      true,
-		"profiles":     profiles,
-		"active":       storedSetting.Active,
-		"max_profiles": 6,
-		"data_source":  "at",
-		"active_cid":   internetCid,
-		"internet_cid": internetCid,
+		"success":        true,
+		"profiles":       profiles,
+		"active":         storedSetting.Active,
+		"max_profiles":   6,
+		"data_source":    "at",
+		"active_cid":     internetCid,
+		"internet_cid":   internetCid,
+		"negotiated_apn": negotiatedApn,
 		"apn": map[string]interface{}{
-			"apn":      storedSetting.Apn,
-			"pdp_type": storedSetting.PdpType,
-			"cid":      storedSetting.Cid,
+			"apn":      configuredApn,
+			"pdp_type": configuredPdp,
+			"cid":      internetCid,
 		},
 		"cids": cids,
 	}

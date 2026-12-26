@@ -116,7 +116,7 @@ func (h *EthernetHandler) HandleEthernet(w http.ResponseWriter, r *http.Request)
 		"duplex":                    duplex,
 		"auto_negotiation":          autoNeg,
 		"speed_limit":               savedLimit,
-		"supports_2500":             true,
+		"supports_2500":             speedMbps >= 2500,
 		"disconnect_window_seconds": 8,
 		"mtu":                       mtu,
 		"rx_bytes":                  ethStats.RxBytes,

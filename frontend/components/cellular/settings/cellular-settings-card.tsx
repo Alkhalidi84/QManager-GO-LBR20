@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
+import { useModemStatus } from "@/hooks/use-modem-status";
 
 import {
   Card,
@@ -176,12 +177,31 @@ export function CellularSettingsCard({
   // the three missing ones are the legacy WCDMA combinations (`WCDMA`,
   // `LTE:WCDMA`, `NR5G:LTE:WCDMA`), which are not useful choices on this
   // hardware and would make a seven-segment control unusable.
-  const modePrefOffered: SegmentedOption<string>[] = [
-    { value: "AUTO", label: t(`${K}.rows.mode_pref.options.auto`) },
-    { value: "LTE:NR5G", label: t(`${K}.rows.mode_pref.options.lte_nr`) },
-    { value: "NR5G", label: t(`${K}.rows.mode_pref.options.nr_only`) },
-    { value: "LTE", label: t(`${K}.rows.mode_pref.options.lte_only`) },
-  ];
+  const { data: liveStatus } = useModemStatus();
+  const modemModelUpper = (liveStatus?.device?.model ?? "").toUpperCase();
+  const isLteOnlyModem =
+    modemModelUpper.startsWith("EG18") ||
+    modemModelUpper.startsWith("EG12") ||
+    modemModelUpper.startsWith("EP06") ||
+    modemModelUpper.startsWith("EC25") ||
+    modemModelUpper.startsWith("EM12") ||
+    modemModelUpper.startsWith("EM06") ||
+    (Boolean(liveStatus?.device?.supported_lte_bands) &&
+      !liveStatus?.device?.supported_nsa_nr5g_bands &&
+      !liveStatus?.device?.supported_sa_nr5g_bands);
+
+  const modePrefOffered: SegmentedOption<string>[] = isLteOnlyModem
+    ? [
+        { value: "AUTO", label: t(`${K}.rows.mode_pref.options.auto`) },
+        { value: "LTE", label: t(`${K}.rows.mode_pref.options.lte_only`) },
+        { value: "WCDMA", label: "3G / WCDMA" },
+      ]
+    : [
+        { value: "AUTO", label: t(`${K}.rows.mode_pref.options.auto`) },
+        { value: "LTE:NR5G", label: t(`${K}.rows.mode_pref.options.lte_nr`) },
+        { value: "NR5G", label: t(`${K}.rows.mode_pref.options.nr_only`) },
+        { value: "LTE", label: t(`${K}.rows.mode_pref.options.lte_only`) },
+      ];
 
   const nr5gModeOptions: SegmentedOption<string>[] = [
     { value: "0", label: t(`${K}.rows.nr5g_mode.options.auto`) },
@@ -341,14 +361,18 @@ export function CellularSettingsCard({
       onValueChange: (next) => setField("mode_pref", next as ModePref),
       breakpoint: WIDE_ROW_BREAKPOINT,
     },
-    {
-      key: "nr5g_mode",
-      label: t(`${K}.rows.nr5g_mode.label`),
-      consequence: t(`${K}.rows.nr5g_mode.consequence`),
-      options: nr5gModeOptions,
-      value: String(draft.nr5g_mode),
-      onValueChange: (next) => setField("nr5g_mode", Number(next) as Nr5gMode),
-    },
+    ...(!isLteOnlyModem
+      ? [
+          {
+            key: "nr5g_mode",
+            label: t(`${K}.rows.nr5g_mode.label`),
+            consequence: t(`${K}.rows.nr5g_mode.consequence`),
+            options: nr5gModeOptions,
+            value: String(draft.nr5g_mode),
+            onValueChange: (next: string) => setField("nr5g_mode", Number(next) as Nr5gMode),
+          },
+        ]
+      : []),
     {
       key: "roam_pref",
       label: t(`${K}.rows.roam_pref.label`),

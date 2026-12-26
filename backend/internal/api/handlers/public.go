@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -52,6 +53,11 @@ func (h *PublicHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	totalBW := status.Cell.Bandwidth
+	if status.Network.TotalBandwidthMHz > 0 {
+		totalBW = fmt.Sprintf("%d MHz", status.Network.TotalBandwidthMHz)
+	}
+
 	JSON(w, http.StatusOK, map[string]interface{}{
 		"state":            "ok",
 		"timestamp":        time.Now().Unix(),
@@ -62,6 +68,7 @@ func (h *PublicHandler) Overview(w http.ResponseWriter, r *http.Request) {
 			"type":           status.Mode,
 			"service_status": status.Network.ServiceStatus,
 			"carrier":        status.Operator,
+			"bandwidth":      totalBW,
 			"bands":          bands,
 			"lte_state":      status.LTE.State,
 			"nr_state":       status.NR.State,

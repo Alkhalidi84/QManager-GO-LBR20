@@ -89,11 +89,13 @@ export function ModemCard({ view, data }: ModemCardProps): React.JSX.Element {
                     {data.threeGppRelease.lte || VALUE_NONE}
                   </Tag>
                 </SlotRow>
-                <SlotRow label={t(`${K}.rows.nr5g`)}>
-                  <Tag variant="nr">
-                    {data.threeGppRelease.nr5g || VALUE_NONE}
-                  </Tag>
-                </SlotRow>
+                {Boolean(data.threeGppRelease.nr5g) && (
+                  <SlotRow label={t(`${K}.rows.nr5g`)}>
+                    <Tag variant="nr">
+                      {data.threeGppRelease.nr5g}
+                    </Tag>
+                  </SlotRow>
+                )}
               </Group>
             </GroupStack>
           )}

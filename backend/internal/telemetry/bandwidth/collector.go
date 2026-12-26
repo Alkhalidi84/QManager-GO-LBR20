@@ -105,7 +105,7 @@ func NewCollector(storagePath string, opts ...Option) *Collector {
 		storagePath:      storagePath,
 		devPath:          DefaultProcNetDev,
 		flushInterval:    DefaultFlushInterval,
-		defaultInterface: DefaultInterfaceName,
+		defaultInterface: detectDefaultCellularInterface(),
 		nowFunc:          time.Now,
 		interfaces:       make(map[string]*ifaceData),
 	}
@@ -488,4 +488,14 @@ func (c *Collector) Close() error {
 	c.mu.Unlock()
 
 	return c.FlushToDisk()
+}
+
+func detectDefaultCellularInterface() string {
+	if _, err := os.Stat("/sys/class/net/rmnet_data0"); err == nil {
+		return "rmnet_data0"
+	}
+	if _, err := os.Stat("/sys/class/net/wwan0"); err == nil {
+		return "wwan0"
+	}
+	return DefaultInterfaceName
 }

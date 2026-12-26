@@ -135,8 +135,15 @@ func (h *TowerScheduleHandler) Status(w http.ResponseWriter, r *http.Request) {
 	var nrCell *NRCellConfig
 	nrReadOk := true
 	nrResp, err := h.engine.Exec(`AT+QNWLOCK="common/5g"`)
-	if err != nil || strings.TrimSpace(nrResp.Raw) == "" {
-		nrReadOk = false
+	if err != nil || nrResp == nil || strings.TrimSpace(nrResp.Raw) == "" || strings.Contains(nrResp.Raw, "ERROR") {
+		// LTE-only modems (e.g. Quectel EG18-EA) return ERROR for common/5g.
+		// When LTE lock read succeeded, treat NR lock as cleanly unlocked.
+		if lteReadOk {
+			nrReadOk = true
+			nrLocked = false
+		} else {
+			nrReadOk = false
+		}
 	} else {
 		nrLocked, nrCell = parseNRTowerCell(nrResp.Raw)
 	}
@@ -145,8 +152,12 @@ func (h *TowerScheduleHandler) Status(w http.ResponseWriter, r *http.Request) {
 	var persistLTE, persistNR bool
 	persistReadOk := true
 	persistResp, err := h.engine.Exec(`AT+QNWLOCK="save_ctrl"`)
-	if err != nil || strings.TrimSpace(persistResp.Raw) == "" {
-		persistReadOk = false
+	if err != nil || persistResp == nil || strings.TrimSpace(persistResp.Raw) == "" || strings.Contains(persistResp.Raw, "ERROR") {
+		if lteReadOk {
+			persistReadOk = true
+		} else {
+			persistReadOk = false
+		}
 	} else {
 		persistLTE, persistNR = parsePersistState(persistResp.Raw)
 	}

@@ -495,7 +495,17 @@ const DeviceMetricsComponent = ({
           </span>
         </PillRow>
 
-        {/* ── NR Cell Distance ──────────────────────────────────────────── */}
+        {/* ── NR Cell Distance (hidden on LTE-only modems such as EG18) ── */}
+        {(() => {
+          const m = (data?.device?.model ?? "").toUpperCase();
+          const lteOnly =
+            m.startsWith("EG18") || m.startsWith("EG12") || m.startsWith("EP06") ||
+            m.startsWith("EC25") || m.startsWith("EM12") || m.startsWith("EM06") ||
+            (Boolean(data?.device?.supported_lte_bands) &&
+              !data?.device?.supported_nsa_nr5g_bands &&
+              !data?.device?.supported_sa_nr5g_bands);
+          if (lteOnly) return null;
+          return (
         <PillRow
           label={
             <>
@@ -525,6 +535,8 @@ const DeviceMetricsComponent = ({
             <TickingValue value={nrDistance}>{nrDistance}</TickingValue>
           </span>
         </PillRow>
+          );
+        })()}
 
         {/* ── Bandwidth Detail Navigation Action ─────────────────────────── */}
         <motion.div variants={staggerRowItem} className="flex items-center justify-end px-1 pt-1">

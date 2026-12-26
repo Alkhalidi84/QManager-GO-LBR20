@@ -342,29 +342,40 @@ func (p *PingProber) probeTarget() PingSample {
 			success = true
 			_ = connDirect.Close()
 		} else {
-			// 3. Fallback: Pure in-process raw ICMP ping bound to cellular interface
-			lat, err := InProcessICMPProbe(host, iface, dialTimeout)
-			if err == nil && lat > 0 {
-				elapsed = lat
-				success = true
-			} else {
-				// 4. Final fallback: TCP dial bound to cellular interface
-				start := time.Now()
-				dialer := &net.Dialer{
-					Timeout: dialTimeout,
-					Control: func(network, address string, c syscall.RawConn) error {
-						return c.Control(func(fd uintptr) {
-							if iface != "" {
-								_ = syscall.BindToDevice(int(fd), iface)
-							}
-						})
-					},
-				}
-				conn, errDial := dialer.Dial("tcp", targetAddr)
-				if errDial == nil {
-					elapsed = float64(time.Since(start).Microseconds()) / 1000.0
+			// 3. Fallback: Direct TCP HTTPS (port 443) when port 53 is blocked by ISP/TPROXY
+			if port != "443" {
+				start443 := time.Now()
+				if conn443, err443 := net.DialTimeout("tcp", net.JoinHostPort(host, "443"), dialTimeout); err443 == nil {
+					elapsed = float64(time.Since(start443).Microseconds()) / 1000.0
 					success = true
-					_ = conn.Close()
+					_ = conn443.Close()
+				}
+			}
+			if !success {
+				// 4. Fallback: Pure in-process raw ICMP ping bound to cellular interface
+				lat, err := InProcessICMPProbe(host, iface, dialTimeout)
+				if err == nil && lat > 0 {
+					elapsed = lat
+					success = true
+				} else {
+					// 5. Final fallback: TCP dial bound to cellular interface
+					start := time.Now()
+					dialer := &net.Dialer{
+						Timeout: dialTimeout,
+						Control: func(network, address string, c syscall.RawConn) error {
+							return c.Control(func(fd uintptr) {
+								if iface != "" {
+									_ = syscall.BindToDevice(int(fd), iface)
+								}
+							})
+						},
+					}
+					conn, errDial := dialer.Dial("tcp", targetAddr)
+					if errDial == nil {
+						elapsed = float64(time.Since(start).Microseconds()) / 1000.0
+						success = true
+						_ = conn.Close()
+					}
 				}
 			}
 		}
