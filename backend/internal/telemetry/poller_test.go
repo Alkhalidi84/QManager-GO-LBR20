@@ -38,7 +38,13 @@ func TestPoller_LifecycleAndSnapshot(t *testing.T) {
 	poller.Start()
 	poller.Start() // Idempotent start
 
-	time.Sleep(150 * time.Millisecond)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if poller.GetStatus().Online {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
 
 	status := poller.GetStatus()
 	if !status.Online {
