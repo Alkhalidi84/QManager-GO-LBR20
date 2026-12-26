@@ -83,20 +83,46 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		var cells []CellScanItem
+		scanFailed := false
+		errMsg := ""
+		if err == nil && res != nil && strings.Contains(res.Raw, "+QSCAN:") {
+			cells = ParseQScanOutput(res.Raw)
+		} else {
+			// Fallback for modems without AT+QSCAN (e.g. Quectel EG18-EA):
+			// query AT+QENG="neighbourcell" and map detected cells into CellScanItem rows.
+			nRes, nErr := h.engine.ExecContextWithPriority(ctx, `AT+QENG="neighbourcell"`, atengine.PriorityHigh)
+			if nErr != nil || nRes == nil || !strings.Contains(nRes.Raw, "+QENG:") {
+				scanFailed = true
+				errMsg = "QSCAN execution failed"
+				if err != nil {
+					errMsg = err.Error()
+				}
+			} else {
+				nCells := ParseNeighbourCellOutput(nRes.Raw)
+				for i, nc := range nCells {
+					cells = append(cells, CellScanItem{
+						ID:             fmt.Sprintf("nb-%d-%d-%d", nc.EARFCN, nc.PCI, i),
+						NetworkType:    nc.NetworkType,
+						EARFCN:         nc.EARFCN,
+						PCI:            nc.PCI,
+						Band:           nc.Band,
+						SignalStrength: nc.RSRP,
+						RSRQ:           nc.RSRQ,
+						Provider:       nc.CellType,
+					})
+				}
+			}
+		}
+
 		h.mu.Lock()
 		defer h.mu.Unlock()
 
-		if err != nil || res == nil || !strings.Contains(res.Raw, "+QSCAN:") {
-			errMsg := "QSCAN execution failed"
-			if err != nil {
-				errMsg = err.Error()
-			}
+		if scanFailed {
 			h.status = "error"
 			h.err = errMsg
 			return
 		}
-
-		cells := ParseQScanOutput(res.Raw)
 		h.results = cells
 		h.status = "complete"
 		h.err = ""

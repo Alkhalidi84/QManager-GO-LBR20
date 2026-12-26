@@ -24,12 +24,14 @@ type NRFreqEntry struct {
 
 // FrequencyModemState holds the current frequency and tower lock status.
 type FrequencyModemState struct {
-	LTELocked    bool           `json:"lte_locked"`
-	LTEEntries   []LTEFreqEntry `json:"lte_entries"`
-	NRLocked     bool           `json:"nr_locked"`
-	NREntries    []NRFreqEntry  `json:"nr_entries"`
-	TowerLockLTE *bool          `json:"tower_lock_lte"` // tri-state: true, false, null
-	TowerLockNR  *bool          `json:"tower_lock_nr"`  // tri-state: true, false, null
+	LTELocked          bool           `json:"lte_locked"`
+	LTEEntries         []LTEFreqEntry `json:"lte_entries"`
+	NRLocked           bool           `json:"nr_locked"`
+	NREntries          []NRFreqEntry  `json:"nr_entries"`
+	TowerLockLTE       *bool          `json:"tower_lock_lte"`        // tri-state: true, false, null
+	TowerLockNR        *bool          `json:"tower_lock_nr"`         // tri-state: true, false, null
+	TowerLockLTEActive *bool          `json:"tower_lock_lte_active"` // frontend alias
+	TowerLockNRActive  *bool          `json:"tower_lock_nr_active"`  // frontend alias
 }
 
 // FrequencyStatusResponse is the envelope for GET frequency status.
@@ -93,6 +95,9 @@ func (h *FrequencyLockHandler) Status(w http.ResponseWriter, r *http.Request) {
 		locked := parseTowerLockNR(nrTowerResp.Raw)
 		state.TowerLockNR = &locked
 	}
+
+	state.TowerLockLTEActive = state.TowerLockLTE
+	state.TowerLockNRActive = state.TowerLockNR
 
 	JSON(w, http.StatusOK, FrequencyStatusResponse{
 		Success:    true,
@@ -201,8 +206,11 @@ func parseTowerLockNR(raw string) bool {
 type FrequencyLockRequest struct {
 	Action     string         `json:"action"`                // "lock" or "unlock"
 	RAT        string         `json:"rat"`                   // "lte" or "nr5g"
+	Type       string         `json:"type,omitempty"`        // frontend alias: "lte" or "nr"
 	LTEEntries []LTEFreqEntry `json:"lte_entries,omitempty"` // For LTE lock
+	EARFCNs    []int          `json:"earfcns,omitempty"`     // frontend alias for LTE lock
 	NREntries  []NRFreqEntry  `json:"nr_entries,omitempty"`  // For NR lock
+	Entries    []NRFreqEntry  `json:"entries,omitempty"`     // frontend alias for NR lock
 }
 
 // Lock handles POST /api/v1/cellular/frequency/lock and POST /cgi-bin/quecmanager/frequency/lock.sh
@@ -213,7 +221,21 @@ func (h *FrequencyLockHandler) Lock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.RAT == "" && req.Type != "" {
+		req.RAT = req.Type
+	}
 	req.RAT = strings.ToLower(strings.TrimSpace(req.RAT))
+	if req.RAT == "nr" {
+		req.RAT = "nr5g"
+	}
+	if len(req.LTEEntries) == 0 && len(req.EARFCNs) > 0 {
+		for _, e := range req.EARFCNs {
+			req.LTEEntries = append(req.LTEEntries, LTEFreqEntry{EARFCN: e})
+		}
+	}
+	if len(req.NREntries) == 0 && len(req.Entries) > 0 {
+		req.NREntries = req.Entries
+	}
 	req.Action = strings.ToLower(strings.TrimSpace(req.Action))
 
 	if req.RAT != "lte" && req.RAT != "nr5g" {

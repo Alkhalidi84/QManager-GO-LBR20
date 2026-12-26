@@ -61,10 +61,6 @@ const navCellular: NavItem[] = [
     icon: "signal_cellular_alt",
     items: [
       { t_key: "tower_locking", url: "/cellular/cell-locking/tower-locking" },
-      {
-        t_key: "frequency_locking",
-        url: "/cellular/cell-locking/frequency-locking",
-      },
     ],
   },
   {
