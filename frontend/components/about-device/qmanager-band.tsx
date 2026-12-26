@@ -16,9 +16,9 @@ import { PILL_ACTION, PILL_GLYPH, WIDE } from "./shapes";
 
 const K = "aboutDevice";
 
-const REPO_URL = "https://github.com/latifangren/QManager-GO";
+const REPO_URL = "https://github.com/Alkhalidi84/QManager-GO-LBR20";
 const RELEASES_URL = `${REPO_URL}/releases`;
-const UPSTREAM_URL = "https://github.com/dr-dolomite/QManager-RM520N";
+const UPSTREAM_URL = "https://github.com/latifangren/QManager-GO";
 
 /** Not a key: the licence name is a legal identifier, identical in every locale. */
 const LICENSE = "MIT + Commons Clause";
@@ -58,7 +58,8 @@ export function QManagerBand(): React.JSX.Element {
         <div className={WIDE.TEXT}>
           <div className={WIDE.TITLE_ROW}>
             <h3 className={WIDE.TITLE}>{t(`${K}.qmanager.title`)}</h3>
-            <Tag variant="neutral">{packageJson.version}</Tag>
+            <Tag variant="nr">{packageJson.version}-lbr20</Tag>
+            <Tag variant="lte">Obsidian Carbon Glass</Tag>
             <Tag variant="neutral">{LICENSE}</Tag>
           </div>
 

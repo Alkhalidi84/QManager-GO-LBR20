@@ -254,7 +254,7 @@
       "hours": "{{hours}}j {{minutes}}m",
       "minutes": "{{minutes}}m"
     },
-    "copyright": "© {{year}} QManager",
+    "copyright": "© {{year}} Alkhalidi · QManager-GO LBR20 Edition.",
     "stale": {
       "banner": "Pembacaan sudah <age>{{age}}</age> yang lalu. Perangkat mungkin sibuk."
     },
@@ -1540,9 +1540,9 @@
       "addresses": "Alamat dibaca dari permintaan yang sama."
     },
     "qmanager": {
-      "title": "Tentang QManager",
-      "note": "QManager-GO: Backend Golang single-binary oleh @latifangren, berbasis frontend asli oleh @dr-dolomite (QManager-RM520N). Terima kasih khusus kepada iamromulan, clndwhr, dan Wutang Clan!",
-      "copyright": "© {{year}} QManager. Seluruh hak cipta dilindungi.",
+      "title": "QManager-GO LBR20 Edition",
+      "note": "QManager-GO LBR20 Edition — Custom build & Obsidian Carbon Glass UI by Alkhalidi (@Alkhalidi84), tailored for Netgear Orbi LBR20 & Quectel EG18-EA on ImmortalWrt. Powered by QManager-GO (@latifangren) and based on QManager-RM520N (@dr-dolomite).",
+      "copyright": "© {{year}} Alkhalidi · QManager-GO LBR20 Edition.",
       "repository": "Repositori GitHub",
       "release_notes": "Catatan rilis",
       "upstream_frontend": "Repositori upstream",

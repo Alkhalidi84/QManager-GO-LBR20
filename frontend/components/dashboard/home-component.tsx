@@ -11,6 +11,7 @@ import { useAboutDevice } from "@/hooks/use-about-device";
 import { BAND, PAGE_GRID } from "./shapes";
 import { DashboardPageHeader } from "./page-header";
 import { DashboardStatusRail } from "./status-rail";
+import { HardwareConsole } from "./hardware-console";
 import NetworkStatusComponent from "./network-status";
 import DeviceStatus from "./device-status";
 import { SignalStatusCard } from "./signal-status-card";
@@ -111,6 +112,15 @@ const HomeComponent = () => {
               isStale={isStale}
             />
           }
+        />
+      </motion.div>
+
+      {/* Obsidian Carbon Hardware Console — Orbi LBR20 + Quectel EG18-EA */}
+      <motion.div className={BAND.FULL} variants={staggerItem}>
+        <HardwareConsole
+          data={data ?? null}
+          lanGateway={aboutDevice?.network.lan_gateway}
+          isLoading={isLoading}
         />
       </motion.div>
 

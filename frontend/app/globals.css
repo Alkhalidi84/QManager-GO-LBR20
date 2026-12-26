@@ -481,154 +481,140 @@
 }
 
 .dark {
-  /* Near-black instrument panel, per DESIGN.md > Overview. The canvas is
-     0.120 and cards sit barely lifted at 0.170 — the reference language is a
-     panel you read data off, not a page with cards on it. Depth is tonal
-     because in near-black a shadow is invisible against the ground, so a
-     shadow-separated layout would have no dark theme at all. */
-  --background: oklch(0.12 0.008 258);
-  --foreground: oklch(0.965 0.004 258);
-  --surface: oklch(0.17 0.009 258);
-  --surface-container: oklch(0.2 0.01 258);
-  --surface-container-high: oklch(0.235 0.012 258);
-  --on-surface: oklch(0.965 0.004 258);
-  --on-surface-variant: oklch(0.762 0.011 258);
-  --card: oklch(0.17 0.009 258);
-  --card-foreground: oklch(0.965 0.004 258);
-  --popover: oklch(0.2 0.01 258);
-  --popover-foreground: oklch(0.965 0.004 258);
+  /* Obsidian Carbon Glass Edition — Unified Midnight Obsidian & Hardware Palette */
+  --background: #080c14;
+  --foreground: #f1f5f9;
+  --surface: #111722;
+  --surface-container: #161e2e;
+  --surface-container-high: #1e293b;
+  --on-surface: #f1f5f9;
+  --on-surface-variant: #94a3b8;
+  --card: #111722;
+  --card-foreground: #f1f5f9;
+  --popover: #131b29;
+  --popover-foreground: #f1f5f9;
 
-  /* Dark chroma is bolder than the old set (primary 0.155 -> 0.200, success
-     0.17 -> 0.200, downlink 0.155 -> 0.200), which is the reference language's
-     saturation. --primary is capped at 0.200 by the gamut, not by restraint:
-     blue's sRGB cusp is at LOW lightness, so a bright dark-theme blue is
-     always chroma-poor. The dark lightness ladder is deliberately ordered
-     262 < 296 < 341 < 149 < 232 < 200 < 72 so each hue buys its colour-blind
-     separation on the axis where it can still afford chroma. An earlier
-     symmetric run put primary at L 0.810 and produced a pastel #a0c1fe; this
-     ordering is what recovered #3979f7. */
-  --primary: oklch(0.605 0.2 262);
-  --primary-foreground: oklch(0.195 0.055 262);
-  --primary-on-surface: oklch(0.65 0.183 262);
-  --primary-container: oklch(0.375 0.145 262);
-  --on-primary-container: oklch(0.9 0.047 262);
+  /* Primary: Cobalt Electric Blue */
+  --primary: #3b82f6;
+  --primary-foreground: #f8fafc;
+  --primary-on-surface: #60a5fa;
+  --primary-container: rgba(59, 130, 246, 0.18);
+  --on-primary-container: #dbeafe;
 
-  --lte: oklch(0.7 0.175 296);
-  --lte-foreground: oklch(0.195 0.055 296);
-  --lte-on-surface: oklch(0.74 0.149 296);
-  --lte-container: oklch(0.27 0.145 296);
-  --on-lte-container: oklch(0.9 0.053 296);
+  /* LTE Identity: Unified Obsidian Slate + Lime/Cobalt accents (no purple clash) */
+  --lte: #3b82f6;
+  --lte-foreground: #f8fafc;
+  --lte-on-surface: #c5e028;
+  --lte-container: #162032;
+  --on-lte-container: #e2e8f0;
 
-  --downlink: oklch(0.66 0.2 341);
-  --downlink-foreground: oklch(0.195 0.055 341);
-  --downlink-on-surface: oklch(0.7 0.2 341);
-  --downlink-container: oklch(0.285 0.121 341);
-  --on-downlink-container: oklch(0.9 0.068 341);
-  --uplink: oklch(0.82 0.137 200);
-  --uplink-foreground: oklch(0.195 0.032 200);
-  --uplink-on-surface: oklch(0.87 0.145 200);
-  --uplink-container: oklch(0.345 0.057 200);
-  --on-uplink-container: oklch(0.9 0.11 200);
+  --downlink: #38bdf8;
+  --downlink-foreground: #082f49;
+  --downlink-on-surface: #38bdf8;
+  --downlink-container: rgba(56, 189, 248, 0.16);
+  --on-downlink-container: #bae6fd;
 
-  --spatial: oklch(0.79 0.127 232);
-  --spatial-foreground: oklch(0.195 0.039 232);
-  --spatial-on-surface: oklch(0.82 0.108 232);
-  --spatial-container: oklch(0.265 0.053 232);
-  --on-spatial-container: oklch(0.9 0.058 232);
+  --uplink: #22c55e;
+  --uplink-foreground: #052e16;
+  --uplink-on-surface: #4ade80;
+  --uplink-container: rgba(34, 197, 94, 0.16);
+  --on-uplink-container: #bbf7d0;
 
-  --secondary: oklch(0.2 0.01 258);
-  --secondary-foreground: oklch(0.965 0.004 258);
-  --muted: oklch(0.2 0.01 258);
-  --muted-foreground: oklch(0.762 0.011 258);
-  --accent: oklch(0.235 0.012 258);
-  --accent-foreground: oklch(0.965 0.004 258);
+  --spatial: #38bdf8;
+  --spatial-foreground: #082f49;
+  --spatial-on-surface: #7dd3fc;
+  --spatial-container: rgba(56, 189, 248, 0.14);
+  --on-spatial-container: #e0f2fe;
 
-  /* Dark fills are light, so their ink flips dark. Fill and ink always move
-     together: a fill's -foreground is the only ink allowed on it. */
-  --success: oklch(0.74 0.2 149);
-  --success-foreground: oklch(0.195 0.054 149);
-  --success-on-surface: oklch(0.78 0.2 149);
-  --success-container: oklch(0.31 0.086 149);
-  --on-success-container: oklch(0.9 0.11 149);
-  --warning: oklch(0.79 0.166 72);
-  --warning-foreground: oklch(0.195 0.041 72);
-  --warning-on-surface: oklch(0.815 0.151 72);
-  --warning-container: oklch(0.41 0.086 72);
-  --on-warning-container: oklch(0.9 0.077 72);
-  --destructive: oklch(0.64 0.2 27);
-  --destructive-foreground: oklch(0.195 0.055 27);
-  --destructive-on-surface: oklch(0.68 0.2 27);
-  --destructive-container: oklch(0.245 0.098 27);
-  --on-destructive-container: oklch(0.9 0.051 27);
-  --info: oklch(0.605 0.2 262);
-  --info-foreground: oklch(0.195 0.055 262);
-  --info-on-surface: oklch(0.65 0.183 262);
-  --info-container: oklch(0.375 0.145 262);
-  --on-info-container: oklch(0.9 0.047 262);
+  --secondary: #161e2e;
+  --secondary-foreground: #f1f5f9;
+  --muted: #161e2e;
+  --muted-foreground: #94a3b8;
+  --accent: #1e293b;
+  --accent-foreground: #f8fafc;
 
-  /* Dark ramp is genuinely vivid (#ed4b43 -> #42e071) where light is not;
-     the staircase runs 0.640 -> 0.800 in 0.045 steps. */
-  --quality-1: oklch(0.64 0.2 27);
-  --quality-2: oklch(0.665 0.187 45);
-  --quality-3: oklch(0.71 0.149 72);
-  --quality-4: oklch(0.755 0.168 115);
-  --quality-5: oklch(0.8 0.2 149);
-  --quality-1-bar: oklch(0.6 0.22 27);
-  --quality-2-bar: oklch(0.645 0.181 45);
-  --quality-3-bar: oklch(0.69 0.145 72);
-  --quality-4-bar: oklch(0.735 0.164 115);
-  --quality-5-bar: oklch(0.78 0.216 149);
+  /* Functional status: Emerald Connected / Warm Amber Temp / Coral Destructive */
+  --success: #22c55e;
+  --success-foreground: #052e16;
+  --success-on-surface: #4ade80;
+  --success-container: rgba(34, 197, 94, 0.16);
+  --on-success-container: #4ade80;
 
-  --tag-nr-text: oklch(0.65 0.183 262);
-  --tag-nr-border: oklch(0.6 0.19 262);
-  --tag-lte-text: oklch(0.74 0.149 296);
-  --tag-lte-border: oklch(0.54 0.19 296);
-  --tag-spatial-text: oklch(0.82 0.108 232);
-  --tag-spatial-border: oklch(0.64 0.128 232);
-  --tag-neutral-text: oklch(0.762 0.011 258);
-  --tag-neutral-border: oklch(0.52 0.012 258);
+  --warning: #f59e0b;
+  --warning-foreground: #1c1003;
+  --warning-on-surface: #fbbf24;
+  --warning-container: rgba(245, 158, 11, 0.16);
+  --on-warning-container: #fbbf24;
 
-  --tone-success-1: oklch(0.245 0.04 149);
-  --tone-success-2: oklch(0.28 0.065 149);
-  --tone-success-3: oklch(0.32 0.09 149);
-  --tone-warning-1: oklch(0.27 0.04 72);
-  --tone-warning-2: oklch(0.335 0.065 72);
-  --tone-warning-3: oklch(0.41 0.086 72);
-  --tone-destructive-1: oklch(0.22 0.045 27);
-  --tone-destructive-2: oklch(0.25 0.075 27);
-  --tone-destructive-3: oklch(0.29 0.1 27);
+  --destructive: #ef4444;
+  --destructive-foreground: #fef2f2;
+  --destructive-on-surface: #f87171;
+  --destructive-container: rgba(239, 68, 68, 0.16);
+  --on-destructive-container: #fecaca;
 
-  /* Solid strokes, not an alpha. `oklch(1 0 0 / 10%)` renders a different
-     colour on a card than on a popover, because an alpha is a request to
-     whatever happens to be behind it rather than to the token. */
-  --outline: oklch(0.33 0.013 258);
-  --border: oklch(0.288 0.012 258);
-  --input: oklch(0.33 0.013 258);
-  --ring: oklch(0.605 0.2 262);
+  --info: #3b82f6;
+  --info-foreground: #f8fafc;
+  --info-on-surface: #60a5fa;
+  --info-container: rgba(59, 130, 246, 0.18);
+  --on-info-container: #dbeafe;
 
-  --chart-nr: oklch(0.65 0.183 262);
-  --chart-lte: oklch(0.74 0.149 296);
-  --chart-threshold: oklch(0.815 0.151 72);
-  /* See the light block: 1/2/4/5 are legacy and deliberately do not theme.
-     3 and 6 do, but only --chart-6 still has a caller (signal-storm-game.tsx). */
-  --chart-1: oklch(0.809 0.097 251.813);
-  --chart-2: oklch(0.623 0.201 259.815);
-  --chart-3: oklch(0.65 0.183 262);
-  --chart-4: oklch(0.488 0.243 264.376);
-  --chart-5: oklch(0.424 0.199 265.638);
-  --chart-6: oklch(0.645 0.181 45);
+  /* Signal quality ramp — Bright Lime-Chartreuse (#C5E028) & Emerald (#22C55E) */
+  --quality-1: #ef4444;
+  --quality-2: #f97316;
+  --quality-3: #f59e0b;
+  --quality-4: #c5e028;
+  --quality-5: #22c55e;
+  --quality-1-bar: #ef4444;
+  --quality-2-bar: #f97316;
+  --quality-3-bar: #f59e0b;
+  --quality-4-bar: #c5e028;
+  --quality-5-bar: #22c55e;
 
-  --sidebar: oklch(0.17 0.009 258);
-  --sidebar-foreground: oklch(0.965 0.004 258);
-  --sidebar-primary: oklch(0.605 0.2 262);
-  --sidebar-primary-foreground: oklch(0.195 0.055 262);
-  --sidebar-accent: oklch(0.235 0.012 258);
-  --sidebar-accent-foreground: oklch(0.965 0.004 258);
-  --sidebar-border: oklch(0.288 0.012 258);
-  --sidebar-ring: oklch(0.605 0.2 262);
+  /* Outline tags — Crisp lime-chartreuse LTE band badges matching unified theme */
+  --tag-nr-text: #60a5fa;
+  --tag-nr-border: rgba(59, 130, 246, 0.55);
+  --tag-lte-text: #c5e028;
+  --tag-lte-border: rgba(197, 224, 40, 0.52);
+  --tag-spatial-text: #7dd3fc;
+  --tag-spatial-border: rgba(56, 189, 248, 0.45);
+  --tag-neutral-text: #94a3b8;
+  --tag-neutral-border: rgba(148, 163, 184, 0.28);
 
-  /* Tonal elevation only in dark: the whisper is absent. */
-  --shadow-whisper: 0 0 #0000;
+  --tone-success-1: rgba(34, 197, 94, 0.12);
+  --tone-success-2: rgba(34, 197, 94, 0.22);
+  --tone-success-3: rgba(34, 197, 94, 0.34);
+  --tone-warning-1: rgba(245, 158, 11, 0.12);
+  --tone-warning-2: rgba(245, 158, 11, 0.22);
+  --tone-warning-3: rgba(245, 158, 11, 0.34);
+  --tone-destructive-1: rgba(239, 68, 68, 0.12);
+  --tone-destructive-2: rgba(239, 68, 68, 0.22);
+  --tone-destructive-3: rgba(239, 68, 68, 0.34);
+
+  --outline: rgba(148, 163, 184, 0.24);
+  --border: rgba(148, 163, 184, 0.14);
+  --input: rgba(148, 163, 184, 0.22);
+  --ring: #3b82f6;
+
+  --chart-nr: #3b82f6;
+  --chart-lte: #38bdf8;
+  --chart-threshold: #f59e0b;
+  --chart-1: #60a5fa;
+  --chart-2: #3b82f6;
+  --chart-3: #38bdf8;
+  --chart-4: #2563eb;
+  --chart-5: #1d4ed8;
+  --chart-6: #f59e0b;
+
+  --sidebar: #0c111b;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #f8fafc;
+  --sidebar-accent: rgba(59, 130, 246, 0.14);
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: rgba(148, 163, 184, 0.12);
+  --sidebar-ring: #3b82f6;
+
+  --shadow-whisper: 0 12px 32px -12px rgba(2, 6, 23, 0.65);
 }
 
 @layer base {
@@ -998,4 +984,71 @@
       stroke-dasharray: none;
     }
   }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Obsidian Carbon Glass Edition — Surface Texture, Frosted Glass & Autofill Fix
+   --------------------------------------------------------------------------- */
+.dark body {
+  background-color: #080c14;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(37, 99, 235, 0.13), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 85% 15%, rgba(56, 189, 248, 0.08), transparent 55%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  background-attachment: fixed;
+}
+
+.dark [data-slot="card"],
+.dark .obsidian-glass-panel {
+  background-color: rgba(17, 23, 34, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 16px 36px -18px rgba(2, 6, 23, 0.78);
+}
+
+.dark .obsidian-carbon-subpanel {
+  background-color: rgba(11, 16, 26, 0.72);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.018) 0px,
+    rgba(255, 255, 255, 0.018) 2px,
+    transparent 2px,
+    transparent 7px
+  );
+}
+
+.dark [data-slot="sidebar-inner"] {
+  background-color: rgba(12, 17, 27, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+/* Eliminate yellow/white browser autofill flash on dark glass inputs */
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark input:-webkit-autofill:active {
+  -webkit-text-fill-color: #f1f5f9 !important;
+  -webkit-box-shadow: 0 0 0 1000px #161e2e inset !important;
+  box-shadow: 0 0 0 1000px #161e2e inset !important;
+  caret-color: #f1f5f9 !important;
+  transition: background-color 9999s ease-in-out 0s;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import OverviewCard from "@/components/public/overview-card";
+import { UnifiedAuthShell } from "@/components/auth/unified-auth-shell";
 
 const CHECK_ENDPOINT = "/cgi-bin/quecmanager/auth/check.sh";
 
@@ -72,13 +72,7 @@ export default function Home() {
   if (gate === "public") {
     // The card owns its own 544px ceiling and centering, so the shell here is
     // only a full-height stage — no competing max-width.
-    return (
-      <div className="bg-background flex min-h-svh items-center justify-center p-4 font-sans">
-        <main className="w-full">
-          <OverviewCard />
-        </main>
-      </div>
-    );
+    return <UnifiedAuthShell />;
   }
 
   // "checking" or "redirecting": a blank background, never a flash of the splash

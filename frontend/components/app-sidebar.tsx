@@ -42,20 +42,6 @@ const navCellular: NavItem[] = [
     ],
   },
   {
-    t_key: "sms_center",
-    url: "/cellular/sms",
-    icon: "sms",
-    items: [{ t_key: "sms_forwarding", url: "/cellular/sms/forwarding" }],
-  },
-  // No sub-items: Connection Scenarios merged into the Custom SIM Profiles page
-  // and is no longer a destination. `/cellular/custom-profiles/connection-
-  // scenarios` still exists as a client-side redirect for old bookmarks.
-  {
-    t_key: "custom_profiles",
-    url: "/cellular/custom-profiles",
-    icon: "account_circle",
-  },
-  {
     t_key: "band_locking",
     url: "/cellular/cell-locking",
     icon: "signal_cellular_alt",
@@ -77,6 +63,17 @@ const navCellular: NavItem[] = [
         url: "/cellular/cell-scanner/frequency-calculator",
       },
     ],
+  },
+  {
+    t_key: "sms_center",
+    url: "/cellular/sms",
+    icon: "sms",
+    items: [{ t_key: "sms_forwarding", url: "/cellular/sms/forwarding" }],
+  },
+  {
+    t_key: "custom_profiles",
+    url: "/cellular/custom-profiles",
+    icon: "account_circle",
   },
   {
     t_key: "settings",
@@ -229,6 +226,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
+          <div className="flex items-center justify-center rounded-md border border-border/80 bg-surface-container/70 px-2.5 py-1 text-[11px] font-medium text-on-surface-variant">
+            v1.2.1 · Obsidian Carbon Glass
+          </div>
+        </div>
       </SidebarHeader>
 
       <SidebarContent>

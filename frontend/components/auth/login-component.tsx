@@ -114,7 +114,7 @@ type InlineError =
   | { kind: "generic"; message: string }
   | null;
 
-export default function LoginComponent() {
+export default function LoginComponent({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation("common");
   const { status, login, lockout } = useLogin();
 
@@ -238,7 +238,7 @@ export default function LoginComponent() {
         // instrumentation: one flat 34px gutter at every width, on the most
         // phone-first screen in the product. At a 375px viewport the container
         // resolves to 343px, below the 400px cliff, and takes the 24px step.
-        "bg-card rounded-hero flex w-full flex-col px-6 py-9 shadow-[var(--shadow-whisper)]",
+        embedded ? "flex h-full w-full flex-col justify-center px-6 py-8 sm:px-10" : "bg-card obsidian-glass-panel rounded-hero flex w-full flex-col px-6 py-9 shadow-[var(--shadow-whisper)]",
         "@[25rem]/login:px-[34px]",
         // The card breathes at 24px when it is only saying "sign in", and closes
         // to 20px once it is also carrying a notice — so an extra block of
@@ -341,7 +341,7 @@ export default function LoginComponent() {
               className={cn(
                 // Fill-only at rest: no border, no shadow. A 1px outline around
                 // a filled field is two containers describing one control.
-                "bg-surface-container dark:bg-surface-container rounded-field h-12 border-0 pr-12 pl-4 shadow-none",
+                "bg-surface-container dark:bg-surface-container/90 rounded-field h-12 border border-border/80 pr-12 pl-4 shadow-none",
                 "placeholder:text-on-surface-variant/75",
                 // Recipe 10: the ring arrives on `quick`, and is never animated
                 // away — focus leaving should feel like it already left.
@@ -436,7 +436,7 @@ export default function LoginComponent() {
               "transition-colors duration-[var(--duration-standard)] ease-[var(--ease-standard)]",
               isLocked
                 ? "bg-surface-container-high text-on-surface-variant hover:bg-surface-container-high"
-                : "bg-primary text-primary-foreground hover:bg-primary/90",
+                : "bg-primary text-primary-foreground shadow-[0_8px_24px_-6px_rgba(59,130,246,0.55)] hover:bg-primary/90",
             )}
           >
             <SubmitLabel visible={!isSubmitting && !isLocked}>

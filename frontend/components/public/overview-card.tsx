@@ -131,7 +131,7 @@ function resolveBodyMode({
 
 // ---------- Component ------------------------------------------------------
 
-export default function OverviewCard() {
+export default function OverviewCard({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation("common");
   const { data, isLoading, isStale, error, refresh, consecutiveFailures } =
     usePublicOverview();
@@ -233,7 +233,7 @@ export default function OverviewCard() {
           ? { duration: 0 }
           : { duration: DUR.standard, ease: EASE_STANDARD }
       }
-      className="@container/overview bg-card text-foreground mx-auto flex w-full max-w-[34rem] flex-col gap-6 rounded-hero px-8 py-7.5 shadow-[var(--shadow-whisper)] dark:shadow-none"
+      className={cn("@container/overview text-foreground flex w-full flex-col gap-5", embedded ? "h-full justify-between px-6 py-7 sm:px-8" : "bg-card obsidian-glass-panel mx-auto max-w-[34rem] rounded-hero px-8 py-7.5 shadow-[var(--shadow-whisper)]")}
     >
       {/* (a) Header ------------------------------------------------------- */}
       <div className="flex items-center gap-3.5">
@@ -269,6 +269,10 @@ export default function OverviewCard() {
         <div className="ml-auto flex-none">
           {busy ? (
             <ReadingChip label={t("overview.loading_chip")} />
+          ) : embedded ? (
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-border/80 bg-surface-container/80 px-3 py-1 font-mono text-[11px] font-medium text-on-surface-variant">
+              Quectel EG18-EA chip
+            </span>
           ) : (
             <ModeToggle />
           )}
@@ -296,6 +300,12 @@ export default function OverviewCard() {
       </span>
 
       {/* (e) Footer ------------------------------------------------------- */}
+      {embedded ? (
+        <div className="flex items-center gap-2 pt-1 text-xs text-on-surface-variant">
+          <span className="size-2 rounded-full bg-success shadow-[0_0_8px_#22C55E]" />
+          <span>Live telemetry updated</span>
+        </div>
+      ) : (
       <div className="flex flex-col gap-3 pt-0.5">
         {/* The CTA names its consequence: the splash is already a complete
             read-only answer for most visits, so the button's job is to say what
@@ -314,6 +324,7 @@ export default function OverviewCard() {
           {footerSuffix ? <span>{footerSuffix}</span> : null}
         </p>
       </div>
+      )}
     </motion.section>
   );
 }

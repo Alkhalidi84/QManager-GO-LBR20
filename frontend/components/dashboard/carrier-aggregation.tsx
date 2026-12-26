@@ -63,15 +63,15 @@ function segmentTone(c: ResolvedCarrier): string {
       : "bg-primary-container text-on-primary-container";
   }
   return isLeadRole(c.role)
-    ? "bg-lte text-lte-foreground"
-    : "bg-lte-container text-on-lte-container";
+    ? "bg-primary text-primary-foreground shadow-[0_0_16px_rgba(59,130,246,0.3)]"
+    : "bg-surface-container border border-border/80 text-foreground";
 }
 
 function tileTone(c: ResolvedCarrier): string {
   if (c.released) return "bg-surface-container-high text-on-surface-variant";
   return c.technology === "NR"
-    ? "bg-primary-container text-on-primary-container"
-    : "bg-lte-container text-on-lte-container";
+    ? "bg-primary-container border border-primary/30 text-on-primary-container"
+    : "bg-surface-container border border-border/80 text-foreground";
 }
 
 /**
@@ -89,15 +89,15 @@ function tileTone(c: ResolvedCarrier): string {
 function roleChipTone(c: ResolvedCarrier): string {
   if (c.released) return "bg-on-surface-variant text-surface-container-high";
   return c.technology === "NR"
-    ? "bg-on-primary-container text-primary-container"
-    : "bg-on-lte-container text-lte-container";
+    ? "bg-primary/20 text-primary-on-surface border border-primary/30"
+    : "bg-surface-container-high text-lte-on-surface border border-tag-lte-border";
 }
 
 /** Only ever called for a live carrier: a released tile shows its release copy
  *  where the meter would be, because a quality bar on a carrier that is gone
  *  would be reporting a measurement nothing is taking. */
 function meterFillTone(c: ResolvedCarrier): string {
-  return c.technology === "NR" ? "bg-primary" : "bg-lte";
+  return c.technology === "NR" ? "bg-primary" : "bg-quality-4-bar";
 }
 
 /**
