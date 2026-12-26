@@ -102,6 +102,7 @@ async function applyBandLock(request: BandLockRequest): Promise<string | null> {
 const LTE_PRESET_CANDIDATES: Record<string, number[]> = {
   low: [5, 8, 12, 13, 17, 20, 26, 28, 71],
   mid: [1, 2, 3, 4, 7, 25, 66],
+  high: [38, 40, 41, 42, 43],
 };
 
 const NR5G_PRESET_CANDIDATES: Record<string, number[]> = {
@@ -124,7 +125,7 @@ function buildPresets(
   return result;
 }
 
-type BandPreset = "all" | "low" | "mid" | "custom";
+type BandPreset = "all" | "low" | "mid" | "high" | "custom";
 
 interface BandPresetSectionProps {
   title: string;
@@ -165,6 +166,16 @@ function BandPresetSection({
           id: "mid" as BandPreset,
           label: "Mid-band only",
           detail: presets.mid
+            .split(":")
+            .map((b) => `${prefix}${b}`)
+            .join(", "),
+        }]
+      : []),
+    ...(presets.high
+      ? [{
+          id: "high" as BandPreset,
+          label: "High-band TDD only",
+          detail: presets.high
             .split(":")
             .map((b) => `${prefix}${b}`)
             .join(", "),
@@ -322,7 +333,7 @@ export function StepBandLocking({
 
   const submit = useCallback(async () => {
     const lteBands = getBandString(ltePreset, ltePresets, lteCustom);
-    const nr5gBands = getBandString(nr5gPreset, nr5gPresets, nr5gCustom);
+    const nr5gBands = supportedNr5g.length > 0 ? getBandString(nr5gPreset, nr5gPresets, nr5gCustom) : null;
 
     const selected: BandLockRequest[] = [];
     if (lteBands) selected.push({ category: "lte", bands: lteBands });
@@ -387,6 +398,7 @@ export function StepBandLocking({
     nr5gCustom,
     ltePresets,
     nr5gPresets,
+    supportedNr5g.length,
     outcome,
     onLoadingChange,
     onSuccess,
@@ -428,18 +440,22 @@ export function StepBandLocking({
           onCustomBandToggle={(b) => toggleBand(lteCustom, setLteCustom, b)}
         />
 
-        <div className="border-t border-border" />
+        {supportedNr5g.length > 0 && (
+          <>
+            <div className="border-t border-border" />
 
-        <BandPresetSection
-          title="5G Bands (NSA + SA)"
-          prefix="N"
-          allBands={supportedNr5g}
-          presets={nr5gPresets}
-          selectedPreset={nr5gPreset}
-          customBands={nr5gCustom}
-          onPresetChange={(p) => changePreset(setNr5gPreset, p)}
-          onCustomBandToggle={(b) => toggleBand(nr5gCustom, setNr5gCustom, b)}
-        />
+            <BandPresetSection
+              title="5G Bands (NSA + SA)"
+              prefix="N"
+              allBands={supportedNr5g}
+              presets={nr5gPresets}
+              selectedPreset={nr5gPreset}
+              customBands={nr5gCustom}
+              onPresetChange={(p) => changePreset(setNr5gPreset, p)}
+              onCustomBandToggle={(b) => toggleBand(nr5gCustom, setNr5gCustom, b)}
+            />
+          </>
+        )}
       </div>
     </div>
   );

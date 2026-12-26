@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { authFetch } from "@/lib/auth-fetch";
+import { useModemStatus } from "@/hooks/use-modem-status";
 
 // =============================================================================
 // StepNetworkMode — Onboarding step 3: preferred network type (optional)
@@ -67,10 +68,22 @@ export function StepNetworkMode({
   onLoadingChange,
   onSuccess,
 }: StepNetworkModeProps) {
+  const { data: liveStatus } = useModemStatus();
+  const has5g = Boolean(
+    liveStatus?.device?.supported_nsa_nr5g_bands ||
+    liveStatus?.device?.supported_sa_nr5g_bands
+  );
+  const isLteOnly = !has5g;
+
   const [selectedMode, setSelectedMode] = useState("AUTO");
   const [nr5gMode, setNr5gMode] = useState(0);
 
-  const selectedOption = NETWORK_OPTIONS.find((o) => o.id === selectedMode)!;
+  const visibleOptions = isLteOnly
+    ? NETWORK_OPTIONS.filter((o) => !o.show5gArch)
+    : NETWORK_OPTIONS;
+
+  const selectedOption =
+    visibleOptions.find((o) => o.id === selectedMode) ?? visibleOptions[0];
 
   const handleModeSelect = (id: string) => {
     setSelectedMode(id);
@@ -104,7 +117,7 @@ export function StepNetworkMode({
       await authFetch(SETTINGS_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode_pref: selectedMode, nr5g_mode: nr5gMode }),
+        body: JSON.stringify(isLteOnly ? { mode_pref: selectedMode } : { mode_pref: selectedMode, nr5g_mode: nr5gMode }),
       });
     } catch {
       // Non-fatal
@@ -112,7 +125,7 @@ export function StepNetworkMode({
       onLoadingChange(false);
       onSuccess();
     }
-  }, [selectedMode, nr5gMode, onLoadingChange, onSuccess]);
+  }, [selectedMode, nr5gMode, isLteOnly, onLoadingChange, onSuccess]);
 
   useEffect(() => {
     onSubmitRef(submit);
@@ -133,7 +146,7 @@ export function StepNetworkMode({
         aria-label="Network type"
         className="flex flex-col gap-2"
       >
-        {NETWORK_OPTIONS.map((option) => {
+        {visibleOptions.map((option) => {
           const isSelected = selectedMode === option.id;
           return (
             <motion.button
@@ -184,7 +197,7 @@ export function StepNetworkMode({
       </div>
 
       {/* 5G Architecture — only shown for 5G modes */}
-      {selectedOption.show5gArch && (
+      {!isLteOnly && selectedOption.show5gArch && (
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             5G Architecture
