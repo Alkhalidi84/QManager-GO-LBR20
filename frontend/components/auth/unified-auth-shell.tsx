@@ -39,7 +39,7 @@ export function UnifiedAuthShell() {
       </div>
 
       <p className="mt-5 text-center text-xs text-on-surface-variant/80">
-        © {year} Alkhalidi · QManager-GO LBR20 Edition · Obsidian Carbon Glass
+        © {year} Alkhalidi · QManager-GO LBR20 Edition · Cyber-Obsidian
       </p>
     </div>
   );

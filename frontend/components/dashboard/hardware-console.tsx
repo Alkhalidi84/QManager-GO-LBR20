@@ -83,7 +83,12 @@ export function HardwareConsole({
   }
 
   return (
-    <Card className="obsidian-console-card relative overflow-hidden rounded-hero border border-border/80 p-0 shadow-none">
+    <Card className="obsidian-console-card relative overflow-hidden rounded-hero border border-[#7C3AED]/30 p-0 shadow-[0_18px_40px_-20px_rgba(6,182,212,0.28)]">
+      {/* CoreTunnel-matched 2px glowing cyan-to-violet top accent line */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#3B82F6] to-[#7C3AED]"
+      />
       {/* Top machined header strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-[#0D131F]/80 px-5 py-3">
         <div className="flex items-center gap-2.5">
@@ -112,6 +117,40 @@ export function HardwareConsole({
             alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
             className="h-full w-full max-h-[255px] object-contain object-center select-none"
           />
+          {/* Animated CoreTunnel-style double-helix neon energy flow between Orbi LBR20 and EG18-EA */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 220 60"
+            className="pointer-events-none absolute left-[35%] top-[56%] h-12 w-[30%] -translate-y-1/2 opacity-80"
+            fill="none"
+          >
+            <defs>
+              <linearGradient id="qmWaveCyan" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#06B6D4" />
+                <stop offset="50%" stopColor="#38BDF8" />
+                <stop offset="100%" stopColor="#8B5CF6" />
+              </linearGradient>
+              <linearGradient id="qmWaveViolet" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#A855F7" />
+                <stop offset="50%" stopColor="#7C3AED" />
+                <stop offset="100%" stopColor="#22D3EE" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 30 Q 28 8, 55 30 T 110 30 T 165 30 T 220 30"
+              stroke="url(#qmWaveCyan)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              className="qm-neon-wave-a"
+            />
+            <path
+              d="M0 30 Q 28 52, 55 30 T 110 30 T 165 30 T 220 30"
+              stroke="url(#qmWaveViolet)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              className="qm-neon-wave-b"
+            />
+          </svg>
           {/* Subtle obsidian edge vignette for seamless framing */}
           <div
             aria-hidden="true"
@@ -176,8 +215,8 @@ export function HardwareConsole({
 
           {/* Gateway IP & CA Summary */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 @4xl/main:grid-cols-1">
-            <div className="rounded-lg border border-border/75 bg-[#0D131F]/80 px-3.5 py-2">
-              <div className="text-[10px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">
+            <div className="rounded-lg border border-[#06B6D4]/35 bg-[#0D131F]/85 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(6,182,212,0.18)]">
+              <div className="text-[10px] font-semibold tracking-[0.08em] text-[#67E8F9]/90 uppercase">
                 Gateway IP
               </div>
               <div className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-foreground">
@@ -185,8 +224,8 @@ export function HardwareConsole({
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/75 bg-[#0D131F]/80 px-3.5 py-2">
-              <div className="text-[10px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">
+            <div className="rounded-lg border border-[#7C3AED]/40 bg-[#0D131F]/85 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(124,58,237,0.22)]">
+              <div className="text-[10px] font-semibold tracking-[0.08em] text-[#C4B5FD]/90 uppercase">
                 Carrier Aggregation
               </div>
               <div className="mt-0.5 truncate font-mono text-sm font-bold text-[#60A5FA]">
@@ -197,8 +236,8 @@ export function HardwareConsole({
 
           {/* Ping & Core Temp */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-lg border border-border/75 bg-[#0D131F]/80 px-3.5 py-2">
-              <div className="text-[10px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">
+            <div className="rounded-lg border border-[#3B82F6]/35 bg-[#0D131F]/85 px-3.5 py-2">
+              <div className="text-[10px] font-semibold tracking-[0.08em] text-[#93C5FD]/90 uppercase">
                 Latency / Ping
               </div>
               <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-foreground">
@@ -206,9 +245,9 @@ export function HardwareConsole({
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/75 bg-[#0D131F]/80 px-3.5 py-2">
+            <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D131F]/85 px-3.5 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">
+                <span className="text-[10px] font-semibold tracking-[0.08em] text-[#FCD34D]/90 uppercase">
                   Core Temp
                 </span>
                 <span
@@ -235,7 +274,7 @@ export function HardwareConsole({
 
           {/* Modem & Hardware Footer Pair */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-lg border border-border/75 bg-[#0D131F]/80 px-3.5 py-2">
+            <div className="rounded-lg border border-[#06B6D4]/30 bg-[#0D131F]/85 px-3.5 py-2">
               <div className="text-[10px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">
                 Modem
               </div>
@@ -244,7 +283,7 @@ export function HardwareConsole({
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/75 bg-[#0D131F]/80 px-3.5 py-2">
+            <div className="rounded-lg border border-[#7C3AED]/30 bg-[#0D131F]/85 px-3.5 py-2">
               <div className="text-[10px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">
                 Hardware
               </div>

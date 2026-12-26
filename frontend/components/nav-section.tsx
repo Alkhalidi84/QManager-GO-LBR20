@@ -88,6 +88,29 @@ function normalize(pathname: string) {
     : pathname;
 }
 
+
+const NAV_ICON_TONE: Record<string, string> = {
+  home: "text-[#A78BFA]",
+  cellular_information: "text-[#A78BFA]",
+  band_locking: "text-[#60A5FA]",
+  cell_scanner: "text-[#34D399]",
+  sms_center: "text-[#FBBF24]",
+  custom_profiles: "text-[#22D3EE]",
+  settings: "text-[#FB923C]",
+  ethernet_status: "text-[#2DD4BF]",
+  traffic_engine: "text-[#818CF8]",
+  local_network_settings: "text-[#38BDF8]",
+  network_events: "text-[#34D399]",
+  bandwidth: "text-[#22D3EE]",
+  watchdog: "text-[#FBBF24]",
+  tailscale: "text-[#A78BFA]",
+  system_settings: "text-[#FB923C]",
+  software_update: "text-[#22D3EE]",
+  terminals: "text-[#34D399]",
+  about_device: "text-[#60A5FA]",
+  support: "text-[#A78BFA]",
+};
+
 const STATUS_TONE: Record<NavStatus["tone"], string> = {
   // Filled tonal containers, per DESIGN.md. These sit above the sliding
   // indicator in stacking order, so an alerting row that is also the active row
@@ -160,6 +183,7 @@ export function NavSection({
                 filled={isActive || item.t_key === "donate"}
                 size={size === "sm" ? 18 : 20}
                 className={cn(
+                  !isActive && (NAV_ICON_TONE[item.t_key] ?? "text-on-surface-variant"),
                   item.t_key === "donate" && !isActive && "text-uplink",
                 )}
               />

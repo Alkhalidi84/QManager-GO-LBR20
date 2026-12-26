@@ -24,6 +24,7 @@ import { AnchorCardSkeleton, NotesCardSkeleton } from "./card-skeleton";
 import PageHeader from "./page-header";
 import ReleaseNotesCard from "./release-notes-card";
 import StatusBand from "./status-band";
+import LocalUploadCard from "./local-upload-card";
 import UpdateCard from "./update-card";
 import UpdatePreferencesCard from "./update-preferences-card";
 import VersionManagementCard from "./version-management-card";
@@ -202,6 +203,8 @@ export function SoftwareUpdate(): React.JSX.Element {
           initial="hidden"
           animate="visible"
         >
+          <LocalUploadCard />
+
           <UpdateCard
             view={view}
             info={updateInfo}

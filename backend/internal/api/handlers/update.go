@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -23,20 +24,16 @@ import (
 
 const (
 	CurrentQManagerVersion = "1.2.1"
-	DefaultGitHubRepo      = "latifangren/QManager-GO"
+	DefaultGitHubRepo      = "Alkhalidi84/QManager-GO-LBR20"
 	DefaultUpdateLockFile  = "/tmp/qmanager_update.lock"
 	DefaultUpdateDir       = "/tmp/qmanager_update"
 	DefaultBinaryPath      = "/usrdata/qmanager/qmanager"
 )
 
-const DefaultInitialChangelog = `### QManager-GO v1.2.0 (Official Stable Release)
-- **Standalone Native Go SSH Server**: Built-in SSH server on port 22 with dynamic shadow authentication.
-- **Zero-Touch Auto TLS**: Dual HTTP (:80) and HTTPS (:443) listener with on-the-fly self-signed certificates.
-- **Self-Healing LAN Provisioning**: Auto bridge0 & PCIe eth0 binding, dynamic dnsmasq, and WWAN backhaul routing.
-- **Native Speedtest Engine**: Pure Go speedtest without Ookla CLI dependency.
-- **Pure Go SMS PDU Engine**: 100% pure Go PDU decoder/encoder with multi-part UDH reassembly (removed sms_tool binary).
-- **In-Process ICMP Latency Engine**: Sub-millisecond raw ICMP socket probe without process forking.
-- **Direct Linux Kernel Syscalls**: Atomic kernel reboot, direct SIGHUP/SIGKILL signals, and /dev/kmsg log streaming.`
+const DefaultInitialChangelog = `### QManager-GO LBR20 Edition v1.2.1 (Cyber-Obsidian)
+- **Local Package Updater**: Upload .ipk, .zip, or .tar.gz packages directly from the UI to upgrade QManager via opkg without rebooting the router.
+- **Native ImmortalWrt Tailscale**: Full opkg + procd init.d integration for Netgear Orbi LBR20.
+- **LTE-A Cat 18 Optimization**: 4G-only mode cleanup for Quectel EG18-EA, 3CA carrier aggregation dashboard, and CoreTunnel-matched Cyber-Obsidian UI.`
 
 // UpdateSettings holds update preferences.
 type UpdateSettings struct {
@@ -722,4 +719,216 @@ func copyFile(src, dst string) error {
 
 	_, err = io.Copy(out, in)
 	return err
+}
+
+
+// UploadAndInstall handles POST /cgi-bin/quecmanager/system/update_upload.sh
+// Accepts a direct .ipk file or a .zip / .tar.gz archive containing an .ipk package,
+// verifies its magic header, and installs it cleanly via opkg without rebooting the router.
+func (h *UpdateHandler) UploadAndInstall(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		Error(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	if err := r.ParseMultipartForm(64 << 20); err != nil {
+		Error(w, http.StatusBadRequest, "Failed to parse uploaded file: "+err.Error())
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		Error(w, http.StatusBadRequest, "Missing uploaded package file")
+		return
+	}
+	defer file.Close()
+
+	origName := filepath.Base(header.Filename)
+	lowerName := strings.ToLower(origName)
+	if !strings.HasSuffix(lowerName, ".ipk") &&
+		!strings.HasSuffix(lowerName, ".zip") &&
+		!strings.HasSuffix(lowerName, ".tar.gz") &&
+		!strings.HasSuffix(lowerName, ".tgz") {
+		Error(w, http.StatusBadRequest, "Unsupported file format. Upload a .ipk, .zip, or .tar.gz package.")
+		return
+	}
+
+	uploadDir := filepath.Join("/tmp", fmt.Sprintf("qmanager_upload_%d", time.Now().UnixNano()))
+	if err := os.MkdirAll(uploadDir, 0755); err != nil {
+		Error(w, http.StatusInternalServerError, "Failed to create staging directory")
+		return
+	}
+
+	rawPath := filepath.Join(uploadDir, origName)
+	outFile, err := os.OpenFile(rawPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		_ = os.RemoveAll(uploadDir)
+		Error(w, http.StatusInternalServerError, "Failed to write uploaded file")
+		return
+	}
+	if _, err := io.Copy(outFile, file); err != nil {
+		outFile.Close()
+		_ = os.RemoveAll(uploadDir)
+		Error(w, http.StatusInternalServerError, "Failed to save uploaded file")
+		return
+	}
+	outFile.Close()
+
+	ipkPath := rawPath
+	ipkName := origName
+
+	if strings.HasSuffix(lowerName, ".zip") {
+		extracted, name, err := extractIPKFromZip(rawPath, uploadDir)
+		if err != nil {
+			_ = os.RemoveAll(uploadDir)
+			Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		ipkPath = extracted
+		ipkName = name
+	} else if strings.HasSuffix(lowerName, ".tar.gz") || strings.HasSuffix(lowerName, ".tgz") {
+		extracted, name, err := extractIPKFromTarGz(rawPath, uploadDir)
+		if err != nil {
+			_ = os.RemoveAll(uploadDir)
+			Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		ipkPath = extracted
+		ipkName = name
+	}
+
+	info, err := os.Stat(ipkPath)
+	if err != nil || info.Size() < 1024 {
+		_ = os.RemoveAll(uploadDir)
+		Error(w, http.StatusBadRequest, "Extracted .ipk package is empty or invalid")
+		return
+	}
+
+	if err := validateIPKMagic(ipkPath); err != nil {
+		_ = os.RemoveAll(uploadDir)
+		Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Detached background installer: lets HTTP 200 finish cleanly before opkg upgrades and restarts qmanager
+	installScript := fmt.Sprintf(
+		"nohup sh -c 'sleep 1; opkg install --force-reinstall --force-space %q > /tmp/qmanager_update_upload.log 2>&1; rm -rf %q; /etc/init.d/qmanager restart' >/dev/null 2>&1 &",
+		ipkPath,
+		uploadDir,
+	)
+	if err := exec.Command("/bin/sh", "-c", installScript).Start(); err != nil {
+		_ = os.RemoveAll(uploadDir)
+		Error(w, http.StatusInternalServerError, "Failed to start opkg installer: "+err.Error())
+		return
+	}
+
+	JSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"status":  "installing",
+		"package": ipkName,
+		"size":    info.Size(),
+		"message": "Package verified. Installing via opkg and restarting QManager...",
+	})
+}
+
+func validateIPKMagic(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("cannot open package file")
+	}
+	defer f.Close()
+	magic := make([]byte, 7)
+	n, err := f.Read(magic)
+	if err != nil || n < 2 {
+		return fmt.Errorf("package file is unreadable or truncated")
+	}
+	// OpenWrt .ipk packages are either gzip-compressed tarballs (0x1f 0x8b) or Debian ar archives ("!<arch>")
+	if magic[0] == 0x1f && magic[1] == 0x8b {
+		return nil
+	}
+	if n >= 7 && string(magic[:7]) == "!<arch>" {
+		return nil
+	}
+	return fmt.Errorf("file is not a valid OpenWrt .ipk package")
+}
+
+func extractIPKFromZip(zipPath, destDir string) (string, string, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return "", "", fmt.Errorf("invalid .zip archive: %w", err)
+	}
+	defer zr.Close()
+
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		if strings.HasPrefix(f.Name, "__MACOSX/") || strings.Contains(f.Name, "..") {
+			continue
+		}
+		base := filepath.Base(f.Name)
+		if strings.HasSuffix(strings.ToLower(base), ".ipk") {
+			rc, err := f.Open()
+			if err != nil {
+				return "", "", fmt.Errorf("failed to read %s from zip", base)
+			}
+			outPath := filepath.Join(destDir, base)
+			out, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+			if err != nil {
+				rc.Close()
+				return "", "", fmt.Errorf("failed to create extracted package file")
+			}
+			_, copyErr := io.Copy(out, rc)
+			out.Close()
+			rc.Close()
+			if copyErr != nil {
+				return "", "", fmt.Errorf("failed to extract %s from zip", base)
+			}
+			return outPath, base, nil
+		}
+	}
+	return "", "", fmt.Errorf("no .ipk package found inside the uploaded .zip archive")
+}
+
+func extractIPKFromTarGz(tarGzPath, destDir string) (string, string, error) {
+	f, err := os.Open(tarGzPath)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to open .tar.gz archive")
+	}
+	defer f.Close()
+
+	gzr, err := gzip.NewReader(f)
+	if err != nil {
+		return "", "", fmt.Errorf("invalid gzip archive: %w", err)
+	}
+	defer gzr.Close()
+
+	tr := tar.NewReader(gzr)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", "", fmt.Errorf("corrupt tar archive: %w", err)
+		}
+		if hdr.Typeflag != tar.TypeReg || strings.Contains(hdr.Name, "..") {
+			continue
+		}
+		base := filepath.Base(hdr.Name)
+		if strings.HasSuffix(strings.ToLower(base), ".ipk") {
+			outPath := filepath.Join(destDir, base)
+			out, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+			if err != nil {
+				return "", "", fmt.Errorf("failed to create extracted package file")
+			}
+			_, copyErr := io.Copy(out, tr)
+			out.Close()
+			if copyErr != nil {
+				return "", "", fmt.Errorf("failed to extract %s from archive", base)
+			}
+			return outPath, base, nil
+		}
+	}
+	return "", "", fmt.Errorf("no .ipk package found inside the uploaded .tar.gz archive")
 }

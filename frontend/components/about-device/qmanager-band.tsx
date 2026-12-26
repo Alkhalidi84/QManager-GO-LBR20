@@ -2,7 +2,7 @@
 
 import type * as React from "react";
 import Image from "next/image";
-import { ExternalLinkIcon, FileTextIcon, GitForkIcon } from "lucide-react";
+import { ExternalLinkIcon, FileTextIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 
@@ -18,7 +18,6 @@ const K = "aboutDevice";
 
 const REPO_URL = "https://github.com/Alkhalidi84/QManager-GO-LBR20";
 const RELEASES_URL = `${REPO_URL}/releases`;
-const UPSTREAM_URL = "https://github.com/latifangren/QManager-GO";
 
 /** Not a key: the licence name is a legal identifier, identical in every locale. */
 const LICENSE = "MIT + Commons Clause";
@@ -59,7 +58,7 @@ export function QManagerBand(): React.JSX.Element {
           <div className={WIDE.TITLE_ROW}>
             <h3 className={WIDE.TITLE}>{t(`${K}.qmanager.title`)}</h3>
             <Tag variant="nr">{packageJson.version}-lbr20</Tag>
-            <Tag variant="lte">Obsidian Carbon Glass</Tag>
+            <Tag variant="lte">Cyber-Obsidian</Tag>
             <Tag variant="neutral">{LICENSE}</Tag>
           </div>
 
@@ -91,16 +90,7 @@ export function QManagerBand(): React.JSX.Element {
               </a>
             </Button>
 
-            <Button asChild variant="outline" className={PILL_ACTION}>
-              <a href={UPSTREAM_URL} target="_blank" rel="noopener noreferrer">
-                <GitForkIcon className={PILL_GLYPH} aria-hidden="true" />
-                {t(`${K}.qmanager.upstream_frontend`)}
-                <ExternalLinkIcon
-                  className={WIDE.EXT_GLYPH}
-                  aria-hidden="true"
-                />
-              </a>
-            </Button>
+
           </div>
         </div>
       </div>

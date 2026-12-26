@@ -733,7 +733,7 @@ function SidebarMenuSubButton({
         // the sidebar wears primary-container at a time, and it belongs to the
         // section you are in, not the page within it.
         "text-sidebar-foreground/75 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground active:bg-sidebar-accent active:text-sidebar-foreground [&>svg]:text-sidebar-accent-foreground flex h-9 min-w-0 items-center gap-2 overflow-hidden rounded-pill px-3.5 outline-hidden transition-[color,background-color] duration-(--duration-quick) ease-quick focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
-        "data-[active=true]:bg-surface-container-high data-[active=true]:font-medium data-[active=true]:text-sidebar-foreground",
+        "rounded-lg data-[active=true]:border data-[active=true]:border-[#7C3AED]/45 data-[active=true]:bg-[#7C3AED]/18 data-[active=true]:font-medium data-[active=true]:text-[#E9D5FF]",
         size === "sm" && "text-xs",
         size === "md" && "text-sm",
         "group-data-[collapsible=icon]:hidden",

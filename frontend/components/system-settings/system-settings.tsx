@@ -120,19 +120,20 @@ const SystemSettings = () => {
         <motion.div variants={staggerItem} className={CARD_CELL}>
           <SSHPasswordCard />
         </motion.div>
-        <motion.div variants={staggerItem} className={CARD_CELL}>
-          <AdaptivePollingCard />
-        </motion.div>
-        {/* <ModemSubsystemCard /> — parked, see the commented import above. */}
-        <motion.div variants={staggerItem} className={CARD_CELL}>
-          <SimRegistryCard
-            {...registry}
-            knownCount={knownSims.count}
-            knownIsLoading={knownSims.isLoading}
-            isClearingKnown={knownSims.isClearing}
-            clearKnownSims={knownSims.clear}
-          />
-        </motion.div>
+        <div className="flex flex-col gap-6">
+          <motion.div variants={staggerItem} className={CARD_CELL}>
+            <AdaptivePollingCard />
+          </motion.div>
+          <motion.div variants={staggerItem} className={CARD_CELL}>
+            <SimRegistryCard
+              {...registry}
+              knownCount={knownSims.count}
+              knownIsLoading={knownSims.isLoading}
+              isClearingKnown={knownSims.isClearing}
+              clearKnownSims={knownSims.clear}
+            />
+          </motion.div>
+        </div>
       </motion.div>
     </motion.div>
   );

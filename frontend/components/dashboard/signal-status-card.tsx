@@ -184,7 +184,16 @@ export function SignalStatusCard({
   }
 
   return (
-    <Card className={CARD_SHELL}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden justify-between")}>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+          family === "nr"
+            ? "from-[#06B6D4] via-[#3B82F6] to-[#7C3AED]"
+            : "from-[#7C3AED] via-[#A855F7] to-[#06B6D4]",
+        )}
+      />
       <SignalCardHeader title={title} />
 
       <div className="flex items-center justify-between gap-3">

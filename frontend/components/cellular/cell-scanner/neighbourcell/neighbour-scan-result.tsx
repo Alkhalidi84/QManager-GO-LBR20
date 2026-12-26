@@ -199,7 +199,10 @@ export function createNeighbourColumns(
       accessorKey: "sinr",
       header: () => <span>{copy.sinr}</span>,
       cell: ({ row }) =>
-        row.original.sinr === null ? (
+        row.original.sinr === null ||
+        row.original.sinr === undefined ||
+        String(row.original.sinr).trim() === "" ||
+        Number.isNaN(Number(row.original.sinr)) ? (
           <Unreported label={labels.unreported} />
         ) : (
           <span className={TABLE.FIGURE}>

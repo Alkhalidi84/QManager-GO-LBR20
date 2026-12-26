@@ -22,6 +22,7 @@ interface KpiItem {
   sub: string;
   icon: MaterialSymbolName;
   accent: string;
+  topBar: string;
   glow: string;
 }
 
@@ -70,8 +71,9 @@ export function DashboardKpiStrip({
       value: totalBw > 0 ? `${totalBw} MHz` : "Active",
       sub: carriers.length > 0 ? carriers.map((c) => c.band).join(" + ") : "Cellular Link",
       icon: "cell_tower",
-      accent: "text-[#A78BFA] border-[#7C3AED]/45 bg-[#7C3AED]/15",
-      glow: "hover:border-[#7C3AED]/55",
+      accent: "text-[#C4B5FD] border-[#8B5CF6]/55 bg-[#7C3AED]/18 shadow-[0_0_16px_-4px_rgba(139,92,246,0.7)]",
+      topBar: "from-[#7C3AED] via-[#A855F7] to-[#6366F1]",
+      glow: "hover:border-[#8B5CF6]/60 hover:shadow-[0_12px_28px_-14px_rgba(124,58,237,0.55)]",
     },
     {
       id: "sim",
@@ -79,8 +81,9 @@ export function DashboardKpiStrip({
       value: carrierName,
       sub: data?.network?.apn ? `APN: ${data.network.apn}` : "Registered",
       icon: "sim_card",
-      accent: "text-[#22D3EE] border-[#06B6D4]/45 bg-[#06B6D4]/15",
-      glow: "hover:border-[#06B6D4]/55",
+      accent: "text-[#67E8F9] border-[#06B6D4]/55 bg-[#06B6D4]/18 shadow-[0_0_16px_-4px_rgba(6,182,212,0.7)]",
+      topBar: "from-[#06B6D4] via-[#22D3EE] to-[#3B82F6]",
+      glow: "hover:border-[#06B6D4]/60 hover:shadow-[0_12px_28px_-14px_rgba(6,182,212,0.55)]",
     },
     {
       id: "signal",
@@ -88,8 +91,9 @@ export function DashboardKpiStrip({
       value: rsrp,
       sub: sinr,
       icon: "signal_cellular_alt",
-      accent: "text-[#34D399] border-[#10B981]/45 bg-[#10B981]/15",
-      glow: "hover:border-[#10B981]/55",
+      accent: "text-[#6EE7B7] border-[#10B981]/55 bg-[#10B981]/18 shadow-[0_0_16px_-4px_rgba(16,185,129,0.7)]",
+      topBar: "from-[#10B981] via-[#34D399] to-[#06B6D4]",
+      glow: "hover:border-[#10B981]/60 hover:shadow-[0_12px_28px_-14px_rgba(16,185,129,0.55)]",
     },
     {
       id: "temp",
@@ -97,8 +101,9 @@ export function DashboardKpiStrip({
       value: temp,
       sub: model,
       icon: "thermostat",
-      accent: "text-[#FBBF24] border-[#F59E0B]/45 bg-[#F59E0B]/15",
-      glow: "hover:border-[#F59E0B]/55",
+      accent: "text-[#FCD34D] border-[#F59E0B]/55 bg-[#F59E0B]/18 shadow-[0_0_16px_-4px_rgba(245,158,11,0.7)]",
+      topBar: "from-[#F59E0B] via-[#FBBF24] to-[#FB923C]",
+      glow: "hover:border-[#F59E0B]/60 hover:shadow-[0_12px_28px_-14px_rgba(245,158,11,0.55)]",
     },
     {
       id: "ip",
@@ -106,8 +111,9 @@ export function DashboardKpiStrip({
       value: pubIpVal,
       sub: gwSub,
       icon: "public",
-      accent: "text-[#60A5FA] border-[#3B82F6]/45 bg-[#3B82F6]/15",
-      glow: "hover:border-[#3B82F6]/55",
+      accent: "text-[#93C5FD] border-[#3B82F6]/55 bg-[#3B82F6]/18 shadow-[0_0_16px_-4px_rgba(59,130,246,0.7)]",
+      topBar: "from-[#3B82F6] via-[#6366F1] to-[#8B5CF6]",
+      glow: "hover:border-[#3B82F6]/60 hover:shadow-[0_12px_28px_-14px_rgba(59,130,246,0.55)]",
     },
   ];
 
@@ -115,7 +121,7 @@ export function DashboardKpiStrip({
     return (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 @4xl/main:grid-cols-5">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-[74px] w-full rounded-tile" />
+          <Skeleton key={i} className="h-[82px] w-full rounded-tile" />
         ))}
       </div>
     );
@@ -127,13 +133,20 @@ export function DashboardKpiStrip({
         <Card
           key={item.id}
           className={cn(
-            "obsidian-glass-panel flex flex-row items-center gap-3 rounded-tile border border-border/80 bg-card/90 px-3.5 py-3 shadow-none transition-colors",
+            "obsidian-glass-panel relative flex flex-row items-center gap-3 overflow-hidden rounded-tile border border-border/80 bg-card/90 px-3.5 py-3.5 shadow-none transition-all duration-200 hover:-translate-y-0.5",
             item.glow,
           )}
         >
           <div
+            aria-hidden="true"
             className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-lg border",
+              "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+              item.topBar,
+            )}
+          />
+          <div
+            className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-full border",
               item.accent,
             )}
           >

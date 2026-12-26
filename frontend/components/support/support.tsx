@@ -1,11 +1,19 @@
 "use client";
 
 import type * as React from "react";
-import { BugIcon, ExternalLinkIcon, FileTextIcon, GitForkIcon } from "lucide-react";
+import Link from "next/link";
+import {
+  ActivityIcon,
+  BugIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  HardDriveIcon,
+  ScrollTextIcon,
+  UploadCloudIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -27,7 +35,6 @@ import {
   CARD_PAD,
   CARD_SHELL,
   CARD_TITLE,
-  COMMUNITY,
   FOCUS_RING,
   PAGE_HEAD,
   PAGE_ROOT,
@@ -35,31 +42,16 @@ import {
 
 const K = "support";
 
-const GITHUB_REPO = "latifangren/QManager-GO";
-const UPSTREAM_REPO = "dr-dolomite/QManager-RM520N";
+const GITHUB_REPO = "Alkhalidi84/QManager-GO-LBR20";
+const FIRMWARE_REPO = "Alkhalidi84/LBR20-ImmortalWrt";
 
 const LINKS = {
   ISSUES: `https://github.com/${GITHUB_REPO}/issues`,
   ISSUES_LABEL: `github.com/${GITHUB_REPO}/issues`,
   RELEASES: `https://github.com/${GITHUB_REPO}/releases`,
-  UPSTREAM: `https://github.com/${UPSTREAM_REPO}`,
-  UPSTREAM_LABEL: `github.com/${UPSTREAM_REPO}`,
-  DISCORD: "https://discord.iamromulan.dev/",
-  DISCORD_NAME: "Cellular Modem Talk/Development",
+  FIRMWARE: `https://github.com/${FIRMWARE_REPO}`,
+  FIRMWARE_LABEL: `github.com/${FIRMWARE_REPO}`,
 } as const;
-
-function DiscordIcon({ className }: { className?: string }): React.JSX.Element {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.085 2.176 2.419 0 1.333-.966 2.419-2.176 2.419zm7.974 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.085 2.176 2.419 0 1.333-.966 2.419-2.176 2.419z" />
-    </svg>
-  );
-}
 
 interface ActionRowProps {
   href: string;
@@ -80,14 +72,8 @@ function ActionRow({
   external = true,
   newTabLabel,
 }: ActionRowProps): React.JSX.Element {
-  return (
-    <motion.a
-      variants={staggerRowItem}
-      href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noopener noreferrer" : undefined}
-      className={cn(ACTION_ROW.ROOT, FOCUS_RING)}
-    >
+  const inner = (
+    <>
       <span className={ACTION_ROW.DISC} aria-hidden="true">
         {icon}
       </span>
@@ -108,12 +94,34 @@ function ActionRow({
           <span className="sr-only">({newTabLabel})</span>
         </>
       ) : null}
+    </>
+  );
+
+  if (!external) {
+    return (
+      <motion.div variants={staggerRowItem}>
+        <Link href={href} className={cn(ACTION_ROW.ROOT, FOCUS_RING)}>
+          {inner}
+        </Link>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.a
+      variants={staggerRowItem}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(ACTION_ROW.ROOT, FOCUS_RING)}
+    >
+      {inner}
     </motion.a>
   );
 }
 
 /**
- * `/support` — where to get help and find the community.
+ * `/support` — project resources and built-in LBR20 maintenance tools.
  */
 export function SupportComponent(): React.JSX.Element {
   const { t } = useTranslation("common");
@@ -129,19 +137,25 @@ export function SupportComponent(): React.JSX.Element {
       <motion.header variants={staggerItem} className={PAGE_HEAD.ROOT}>
         <div className={PAGE_HEAD.TITLES}>
           <h1 className={PAGE_HEAD.TITLE}>{t(`${K}.page.title`)}</h1>
-          <p className={PAGE_HEAD.DESC}>{t(`${K}.page.description`)}</p>
+          <p className={PAGE_HEAD.DESC}>
+            Project sources, release history, and built-in LBR20 diagnostic tools.
+          </p>
         </div>
       </motion.header>
 
       <div className={CARD_GRID}>
         <motion.div variants={staggerItem} className={CARD_CELL}>
-          <Card className={CARD_SHELL}>
+          <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#06B6D4]"
+            />
             <CardHeader className={CARD_PAD}>
               <CardTitle className={CARD_TITLE}>
-                {t(`${K}.help.title`)}
+                Project &amp; Firmware
               </CardTitle>
               <CardDescription className={CARD_DESC}>
-                {t(`${K}.help.description`)}
+                QManager-GO LBR20 Edition by Alkhalidi (@Alkhalidi84).
               </CardDescription>
             </CardHeader>
             <CardContent className={cn(CARD_PAD, CARD_BODY)}>
@@ -164,10 +178,10 @@ export function SupportComponent(): React.JSX.Element {
                   newTabLabel={newTab}
                 />
                 <ActionRow
-                  href={LINKS.UPSTREAM}
-                  icon={<GitForkIcon className={ACTION_ROW.GLYPH} />}
-                  label={t(`${K}.help.upstream.label`)}
-                  dest={LINKS.UPSTREAM_LABEL}
+                  href={LINKS.FIRMWARE}
+                  icon={<HardDriveIcon className={ACTION_ROW.GLYPH} />}
+                  label="LBR20 ImmortalWrt Firmware"
+                  dest={LINKS.FIRMWARE_LABEL}
                   mono
                   newTabLabel={newTab}
                 />
@@ -177,31 +191,46 @@ export function SupportComponent(): React.JSX.Element {
         </motion.div>
 
         <motion.div variants={staggerItem} className={CARD_CELL}>
-          <Card className={CARD_SHELL}>
+          <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#10B981] to-[#3B82F6]"
+            />
             <CardHeader className={CARD_PAD}>
               <CardTitle className={CARD_TITLE}>
-                {t(`${K}.community.title`)}
+                System Diagnostics &amp; Maintenance
               </CardTitle>
               <CardDescription className={CARD_DESC}>
-                {t(`${K}.community.description`)}
+                Quick access to on-device troubleshooting and local package upgrades.
               </CardDescription>
             </CardHeader>
             <CardContent className={cn(CARD_PAD, CARD_BODY)}>
-              <div className={COMMUNITY.BODY}>
-                <p className={COMMUNITY.COPY}>{t(`${K}.community.body`)}</p>
-                <Button asChild variant="tonal" className="w-full">
-                  <a
-                    href={LINKS.DISCORD}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2"
-                  >
-                    <DiscordIcon className="size-4" />
-                    <span>{t(`${K}.community.open_invite`)}</span>
-                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                  </a>
-                </Button>
-              </div>
+              <motion.div variants={staggerRows} className={ACTION_LIST}>
+                <ActionRow
+                  href="/system-settings/system-health-check"
+                  icon={<ActivityIcon className={ACTION_ROW.GLYPH} />}
+                  label="System Health Check"
+                  dest="Verify modem, SIM, DNS, and ImmortalWrt services"
+                  external={false}
+                  newTabLabel={newTab}
+                />
+                <ActionRow
+                  href="/system-settings/logs"
+                  icon={<ScrollTextIcon className={ACTION_ROW.GLYPH} />}
+                  label="System & Modem Logs"
+                  dest="Inspect live daemon and kernel diagnostics"
+                  external={false}
+                  newTabLabel={newTab}
+                />
+                <ActionRow
+                  href="/system-settings/software-update"
+                  icon={<UploadCloudIcon className={ACTION_ROW.GLYPH} />}
+                  label="Local Package Update (.ipk / .zip)"
+                  dest="Upgrade QManager directly via opkg without reboot"
+                  external={false}
+                  newTabLabel={newTab}
+                />
+              </motion.div>
             </CardContent>
           </Card>
         </motion.div>

@@ -1,12 +1,9 @@
 package handlers
 
 import (
-	"archive/tar"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -101,12 +98,11 @@ var (
 )
 
 const (
-	tailscaleDir         = "/usrdata/tailscale"
-	tailscaleVersion     = "1.92.5"
-	tailscaleServiceUnit = "/lib/systemd/system/tailscaled.service"
+	tailscaleInitScript = "/etc/init.d/tailscale"
+	tailscaleInstallCmd = "opkg update && opkg install tailscale && /etc/init.d/tailscale enable && /etc/init.d/tailscale start"
 )
 
-// TailscaleHandler manages Tailscale VPN daemon interactions.
+// TailscaleHandler manages Tailscale VPN daemon interactions on OpenWrt/ImmortalWrt.
 type TailscaleHandler struct {
 	mu            sync.Mutex
 	isInstalling  bool
@@ -123,36 +119,47 @@ func NewTailscaleHandler() *TailscaleHandler {
 			return exec.CommandContext(ctx, "tailscale", "status", "--json").Output()
 		},
 		systemctlExec: func(action string) error {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
+			if _, err := os.Stat(tailscaleInitScript); err == nil {
+				return exec.CommandContext(ctx, tailscaleInitScript, action).Run()
+			}
 			return exec.CommandContext(ctx, "systemctl", action, "tailscaled").Run()
 		},
 	}
 }
 
-// isTailscaleInstalled checks if the binary exists in PATH or target directory.
+// isTailscaleInstalled checks if the tailscale binary exists in PATH or standard OpenWrt locations.
 func isTailscaleInstalled() bool {
 	if _, err := exec.LookPath("tailscale"); err == nil {
 		return true
 	}
-	if _, err := os.Stat(filepath.Join(tailscaleDir, "tailscale")); err == nil {
-		return true
+	for _, p := range []string{"/usr/sbin/tailscale", "/usr/bin/tailscale"} {
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
 	}
 	return false
 }
 
 // isTailscaleRunning checks if the tailscaled daemon is active.
 func isTailscaleRunning() bool {
-	out, err := exec.Command("systemctl", "is-active", "tailscaled").Output()
-	if err == nil && strings.TrimSpace(string(out)) == "active" {
+	out, err := exec.Command("pidof", "tailscaled").Output()
+	if err == nil && len(strings.TrimSpace(string(out))) > 0 {
 		return true
 	}
-	out, err = exec.Command("pidof", "tailscaled").Output()
-	return err == nil && len(strings.TrimSpace(string(out))) > 0
+	out, err = exec.Command("systemctl", "is-active", "tailscaled").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "active"
 }
 
-// isTailscaleBootEnabled checks if the service is enabled on boot.
+// isTailscaleBootEnabled checks if the OpenWrt init script or systemd unit is enabled on boot.
 func isTailscaleBootEnabled() bool {
+	if matches, err := filepath.Glob("/etc/rc.d/S*tailscale*"); err == nil && len(matches) > 0 {
+		return true
+	}
+	if _, err := os.Stat(tailscaleInitScript); err == nil {
+		return exec.Command(tailscaleInitScript, "enabled").Run() == nil
+	}
 	out, err := exec.Command("systemctl", "is-enabled", "tailscaled").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "enabled"
 }
@@ -198,7 +205,7 @@ func (h *TailscaleHandler) handleGetStatus(w http.ResponseWriter, r *http.Reques
 			BackendState:  "NoState",
 			Peers:         []TailscalePeer{},
 			Health:        []string{},
-			InstallHint:   "sudo qmanager_tailscale_mgr install",
+			InstallHint:   tailscaleInstallCmd,
 		})
 		return
 	}
@@ -267,7 +274,6 @@ func (h *TailscaleHandler) handleGetStatus(w http.ResponseWriter, r *http.Reques
 		status.Health = make([]string, 0)
 	}
 
-	// Format Self
 	ips := raw.Self.TailscaleIPs
 	if ips == nil {
 		ips = make([]string, 0)
@@ -281,7 +287,6 @@ func (h *TailscaleHandler) handleGetStatus(w http.ResponseWriter, r *http.Reques
 		Relay:        raw.Self.Relay,
 	}
 
-	// Format Tailnet
 	if raw.CurrentTailnet != nil {
 		status.Tailnet = &TailscaleTailnet{
 			Name:            raw.CurrentTailnet.Name,
@@ -296,7 +301,6 @@ func (h *TailscaleHandler) handleGetStatus(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Format Peers
 	for _, p := range raw.Peer {
 		peerIPs := p.TailscaleIPs
 		if peerIPs == nil {
@@ -334,7 +338,7 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 	switch payload.Action {
 	case "connect", "up":
 		if !isTailscaleRunning() {
-			_ = exec.Command("systemctl", "start", "tailscaled").Run()
+			_ = h.systemctlExec("start")
 			time.Sleep(1 * time.Second)
 		}
 
@@ -349,14 +353,12 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 			args = append(args, "--ssh")
 		}
 
-		// Trigger tailscale up in a short-lived execution or goroutine
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			_ = exec.CommandContext(ctx, "tailscale", args...).Run()
 		}()
 
-		// Give tailscale 1.5s to generate AuthURL if needed
 		time.Sleep(1500 * time.Millisecond)
 
 		out, err := h.statusExec()
@@ -394,9 +396,8 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		})
 
 	case "start_service":
-		err := h.systemctlExec("start")
-		if err != nil {
-			Error(w, http.StatusInternalServerError, "Failed to start tailscaled service")
+		if err := h.systemctlExec("start"); err != nil {
+			Error(w, http.StatusInternalServerError, "Failed to start tailscale service")
 			return
 		}
 		JSON(w, http.StatusOK, map[string]interface{}{
@@ -405,9 +406,8 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		})
 
 	case "stop_service":
-		err := h.systemctlExec("stop")
-		if err != nil {
-			Error(w, http.StatusInternalServerError, "Failed to stop tailscaled service")
+		if err := h.systemctlExec("stop"); err != nil {
+			Error(w, http.StatusInternalServerError, "Failed to stop tailscale service")
 			return
 		}
 		JSON(w, http.StatusOK, map[string]interface{}{
@@ -424,7 +424,7 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		if !enable {
 			action = "disable"
 		}
-		_ = exec.Command("systemctl", action, "tailscaled").Run()
+		_ = h.systemctlExec(action)
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
 			"message": fmt.Sprintf("Service %sd on boot", action),
@@ -464,19 +464,18 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
 			"status":  "running",
-			"message": "Installation started",
+			"message": "Installation started via opkg",
 		})
 
 	case "install_status":
 		h.handleInstallStatus(w)
 
 	case "uninstall":
-		_ = exec.Command("systemctl", "stop", "tailscaled").Run()
-		_ = exec.Command("systemctl", "disable", "tailscaled").Run()
-		_ = os.Remove(tailscaleServiceUnit)
-		_ = os.Remove("/usr/bin/tailscale")
-		_ = os.RemoveAll(tailscaleDir)
-		_ = exec.Command("systemctl", "daemon-reload").Run()
+		_ = h.systemctlExec("stop")
+		_ = h.systemctlExec("disable")
+		if _, err := exec.LookPath("opkg"); err == nil {
+			_ = exec.Command("opkg", "remove", "tailscale").Run()
+		}
 		_ = exec.Command("sync").Run()
 
 		JSON(w, http.StatusOK, map[string]interface{}{
@@ -544,87 +543,39 @@ func (h *TailscaleHandler) performInstallation() {
 	}()
 
 	_ = os.Remove(tailscaleInstallLog)
-	writeInstallProgress("running", "Preparing installation", "Creating directories")
+	writeInstallProgress("running", "Preparing ImmortalWrt opkg", "Refreshing package lists (opkg update)")
 
-	if err := os.MkdirAll(tailscaleDir, 0755); err != nil {
-		writeInstallProgress("error", "Failed to create directory", err.Error())
+	if _, err := exec.LookPath("opkg"); err != nil {
+		writeInstallProgress("error", "opkg not found", "This installer requires OpenWrt / ImmortalWrt opkg")
 		return
 	}
 
-	url := fmt.Sprintf("https://pkgs.tailscale.com/stable/tailscale_%s_arm.tgz", tailscaleVersion)
-	writeInstallProgress("running", "Downloading Tailscale", fmt.Sprintf("Fetching %s", url))
-
-	resp, err := http.Get(url)
-	if err != nil || resp.StatusCode != http.StatusOK {
-		writeInstallProgress("error", "Download failed", fmt.Sprintf("HTTP error: %v", err))
-		return
-	}
-	defer resp.Body.Close()
-
-	writeInstallProgress("running", "Extracting binaries", "Unpacking tar.gz archive")
-
-	gzr, err := gzip.NewReader(resp.Body)
+	ctxUpd, cancelUpd := context.WithTimeout(context.Background(), 90*time.Second)
+	outUpd, err := exec.CommandContext(ctxUpd, "opkg", "update").CombinedOutput()
+	cancelUpd()
 	if err != nil {
-		writeInstallProgress("error", "Extraction failed", err.Error())
+		writeInstallProgress("error", "opkg update failed", strings.TrimSpace(string(outUpd)))
 		return
 	}
-	defer gzr.Close()
 
-	tr := tar.NewReader(gzr)
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			writeInstallProgress("error", "Archive error", err.Error())
+	writeInstallProgress("running", "Installing Tailscale package", "Running opkg install tailscale")
+	ctxInst, cancelInst := context.WithTimeout(context.Background(), 180*time.Second)
+	outInst, err := exec.CommandContext(ctxInst, "opkg", "install", "tailscale").CombinedOutput()
+	cancelInst()
+	if err != nil {
+		writeInstallProgress("error", "opkg install failed", strings.TrimSpace(string(outInst)))
+		return
+	}
+
+	writeInstallProgress("running", "Enabling Tailscale service", "Configuring /etc/init.d/tailscale")
+	if _, err := os.Stat(tailscaleInitScript); err == nil {
+		_ = exec.Command(tailscaleInitScript, "enable").Run()
+		if err := exec.Command(tailscaleInitScript, "start").Run(); err != nil {
+			writeInstallProgress("error", "Failed to start Tailscale service", err.Error())
 			return
 		}
-
-		baseName := filepath.Base(hdr.Name)
-		if baseName == "tailscale" || baseName == "tailscaled" {
-			targetPath := filepath.Join(tailscaleDir, baseName)
-			outFile, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
-			if err != nil {
-				writeInstallProgress("error", "File write failed", err.Error())
-				return
-			}
-			if _, err := io.Copy(outFile, tr); err != nil {
-				outFile.Close()
-				writeInstallProgress("error", "Binary extraction copy error", err.Error())
-				return
-			}
-			outFile.Close()
-			_ = os.Chmod(targetPath, 0755)
-		}
 	}
-
-	writeInstallProgress("running", "Configuring system services", "Setting up systemd unit and symlinks")
-
-	_ = os.Symlink(filepath.Join(tailscaleDir, "tailscale"), "/usr/bin/tailscale")
-	_ = os.MkdirAll("/usrdata/root/bin", 0755)
-	_ = os.Symlink(filepath.Join(tailscaleDir, "tailscale"), "/usrdata/root/bin/tailscale")
-
-	serviceContent := `[Unit]
-Description=Tailscale node agent
-Documentation=https://tailscale.com/kb/
-After=network.target
-
-[Service]
-ExecStartPre=/usrdata/tailscale/tailscaled --cleanup
-ExecStart=/usrdata/tailscale/tailscaled --statedir=/usrdata/tailscale/ --port=41641
-ExecStartPost=/bin/chmod 755 /usrdata/tailscale
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-`
-	_ = os.WriteFile(tailscaleServiceUnit, []byte(serviceContent), 0644)
-
-	_ = exec.Command("systemctl", "daemon-reload").Run()
-	_ = exec.Command("systemctl", "start", "tailscaled").Run()
 	_ = exec.Command("sync").Run()
 
-	writeInstallProgress("complete", "Installation successful", "Tailscale service is running")
+	writeInstallProgress("complete", "Installation successful", "Tailscale installed via opkg and service is running")
 }

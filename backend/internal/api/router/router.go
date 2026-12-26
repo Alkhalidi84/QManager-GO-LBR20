@@ -447,6 +447,7 @@ func NewRouter(s AppServices) http.Handler {
 		cgi.Post("/system/reboot.sh", sysH.Reboot)
 		cgi.Get("/system/update.sh", updateH.CheckUpdate)
 		cgi.Post("/system/update.sh", updateH.HandleUpdateAction)
+		cgi.Post("/system/update_upload.sh", updateH.UploadAndInstall)
 		cgi.Get("/system/logs.sh", logsH.GetLogs)
 		cgi.Get("/system/logs_download.sh", logsH.DownloadLogs)
 		cgi.Post("/system/logs.sh", logsH.HandleLogsAction)

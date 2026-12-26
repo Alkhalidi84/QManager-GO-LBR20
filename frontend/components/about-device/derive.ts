@@ -132,11 +132,15 @@ export function modemGroups(data: AboutDeviceData): MetricGroup[] {
           value: text(data.system?.openwrt_version),
           mono: true,
         },
-        {
-          id: "build_date",
-          labelKey: "rows.build_date",
-          value: text(data.device?.build_date),
-        },
+        ...(text(data.device?.build_date)
+          ? [
+              {
+                id: "build_date",
+                labelKey: "rows.build_date",
+                value: text(data.device?.build_date),
+              },
+            ]
+          : []),
         {
           id: "imei",
           labelKey: "rows.imei",

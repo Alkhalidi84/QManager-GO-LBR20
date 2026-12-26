@@ -1541,11 +1541,11 @@
     },
     "qmanager": {
       "title": "QManager-GO LBR20 Edition",
-      "note": "QManager-GO LBR20 Edition — Custom build & Obsidian Carbon Glass UI by Alkhalidi (@Alkhalidi84), tailored for Netgear Orbi LBR20 & Quectel EG18-EA on ImmortalWrt. Powered by QManager-GO (@latifangren) and based on QManager-RM520N (@dr-dolomite).",
+      "note": "QManager-GO LBR20 Edition — Custom build & Cyber-Obsidian UI by Alkhalidi (@Alkhalidi84), engineered for Netgear Orbi LBR20 & Quectel EG18-EA on ImmortalWrt 24.10.",
       "copyright": "© {{year}} Alkhalidi · QManager-GO LBR20 Edition.",
       "repository": "Repositori GitHub",
       "release_notes": "Catatan rilis",
-      "upstream_frontend": "Repositori upstream",
+      "upstream_frontend": "Project repository",
       "support": "Dukung proyek ini"
     }
   },
@@ -1561,7 +1561,7 @@
         "label": "Laporkan bug"
       },
       "upstream": {
-        "label": "Proyek upstream (dr-dolomite)"
+        "label": "LBR20 ImmortalWrt Firmware"
       },
       "community": {
         "label": "Tanya komunitas"

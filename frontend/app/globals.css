@@ -1061,3 +1061,42 @@
 .dark [data-sidebar="menu-button"][data-active="true"] .material-symbol {
   color: #ffffff !important;
 }
+
+
+/* ---------------------------------------------------------------------------
+   Cyber-Obsidian v6.1 — CoreTunnel Neon Wave Flow & Card Motion
+   --------------------------------------------------------------------------- */
+@keyframes qm-wave-flow {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes qm-wave-flow-reverse {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 48;
+  }
+}
+
+.qm-neon-wave-a {
+  stroke-dasharray: 12 6;
+  animation: qm-wave-flow 2.2s linear infinite;
+}
+
+.qm-neon-wave-b {
+  stroke-dasharray: 10 8;
+  animation: qm-wave-flow-reverse 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qm-neon-wave-a,
+  .qm-neon-wave-b {
+    animation: none;
+  }
+}

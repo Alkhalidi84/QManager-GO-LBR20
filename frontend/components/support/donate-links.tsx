@@ -20,9 +20,9 @@ const K = "donate";
 
 // Addresses, not copy — none of these is translated.
 const LINKS = {
-  WISE: "https://wise.com/pay/business/blackcatdev?currency=USD",
-  PAYPAL: "https://paypal.me/iamrusss",
-  SPONSORS: "https://github.com/sponsors/dr-dolomite",
+  WISE: "https://github.com/Alkhalidi84/QManager-GO-LBR20",
+  PAYPAL: "https://github.com/Alkhalidi84/QManager-GO-LBR20",
+  SPONSORS: "https://github.com/Alkhalidi84/QManager-GO-LBR20",
 } as const;
 
 /** lucide carries no brand marks, so these two stay local inline SVG. */

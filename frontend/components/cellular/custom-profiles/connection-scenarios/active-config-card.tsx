@@ -1,5 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useModemStatus } from "@/hooks/use-modem-status";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +84,17 @@ export const ActiveConfigCard = ({
   nextChangeAt,
 }: ActiveConfigCardProps) => {
   const { t } = useTranslation("cellular");
+  const { data: liveStatus } = useModemStatus();
+  const modemModelUpper = (liveStatus?.device?.model ?? "").toUpperCase();
+  const isLteOnly =
+    modemModelUpper.startsWith("EG18") ||
+    modemModelUpper.startsWith("EG12") ||
+    modemModelUpper.startsWith("EP06") ||
+    modemModelUpper.startsWith("EC25") ||
+    modemModelUpper.startsWith("EM12") ||
+    (Boolean(liveStatus?.device?.supported_lte_bands) &&
+      !liveStatus?.device?.supported_nsa_nr5g_bands &&
+      !liveStatus?.device?.supported_sa_nr5g_bands);
 
   if (!scenario) return null;
   const isCustom = !scenario.isDefault;
@@ -191,14 +203,18 @@ export const ActiveConfigCard = ({
           label={t("scenarios.active_config.rows.lte_bands")}
           value={bandsLabel(t, scenario.config.lte_bands)}
         />
-        <ConfigRow
-          label={t("scenarios.active_config.rows.nr_sa_bands")}
-          value={bandsLabel(t, scenario.config.sa_nr_bands)}
-        />
-        <ConfigRow
-          label={t("scenarios.active_config.rows.nr_nsa_bands")}
-          value={bandsLabel(t, scenario.config.nsa_nr_bands)}
-        />
+        {!isLteOnly && (
+          <>
+            <ConfigRow
+              label={t("scenarios.active_config.rows.nr_sa_bands")}
+              value={bandsLabel(t, scenario.config.sa_nr_bands)}
+            />
+            <ConfigRow
+              label={t("scenarios.active_config.rows.nr_nsa_bands")}
+              value={bandsLabel(t, scenario.config.nsa_nr_bands)}
+            />
+          </>
+        )}
       </div>
     </section>
   );

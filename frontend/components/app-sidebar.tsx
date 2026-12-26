@@ -215,7 +215,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   priority
                 />
                 <div className="grid flex-1 text-left leading-tight">
-                  <span className="truncate text-sm font-semibold">
+                  <span className="truncate bg-gradient-to-r from-[#A855F7] via-[#7C3AED] to-[#22D3EE] bg-clip-text text-sm font-bold text-transparent drop-shadow-[0_0_10px_rgba(124,58,237,0.45)]">
                     QManager
                   </span>
                   <span className="text-sidebar-foreground/70 truncate text-xs">
@@ -228,7 +228,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
         <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
           <div className="flex items-center justify-center rounded-md border border-[#7C3AED]/40 bg-[#151226]/85 px-2.5 py-1 text-[11px] font-medium text-[#C4B5FD]">
-            v1.2.1 · Obsidian Carbon Glass
+            v1.2.1 · Cyber-Obsidian
           </div>
         </div>
       </SidebarHeader>

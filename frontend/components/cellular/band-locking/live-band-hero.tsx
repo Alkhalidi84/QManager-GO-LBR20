@@ -328,7 +328,9 @@ export function LiveBandHero({
         : overallPosture === "unrestricted"
           ? t("band_locking.live.rail_subtitle_none")
           : restrictedCount === postures.length
-            ? t("band_locking.live.rail_subtitle_all")
+            ? postures.length === 1
+              ? "LTE bands are restricted"
+              : t("band_locking.live.rail_subtitle_all")
             : t("band_locking.live.rail_subtitle_partial", {
                 count: restrictedCount,
                 total: postures.length,

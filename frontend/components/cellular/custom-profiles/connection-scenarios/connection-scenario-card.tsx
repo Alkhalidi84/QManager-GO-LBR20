@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
+import { useModemStatus } from "@/hooks/use-modem-status";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
 import { Button } from "@/components/ui/button";
 import {
@@ -170,6 +171,17 @@ const ConnectionScenariosCard = ({
   onLocalReadyChange,
 }: ConnectionScenariosCardProps = {}) => {
   const { t } = useTranslation("cellular");
+  const { data: liveStatus } = useModemStatus();
+  const modemModelUpper = (liveStatus?.device?.model ?? "").toUpperCase();
+  const isLteOnly =
+    modemModelUpper.startsWith("EG18") ||
+    modemModelUpper.startsWith("EG12") ||
+    modemModelUpper.startsWith("EP06") ||
+    modemModelUpper.startsWith("EC25") ||
+    modemModelUpper.startsWith("EM12") ||
+    (Boolean(liveStatus?.device?.supported_lte_bands) &&
+      !liveStatus?.device?.supported_nsa_nr5g_bands &&
+      !liveStatus?.device?.supported_sa_nr5g_bands);
   const {
     activeScenarioId,
     customScenarios: storedScenarios,
@@ -774,6 +786,7 @@ const ConnectionScenariosCard = ({
                 placeholder={t("scenarios.dialog.fields.lte_band_placeholder")}
               />
             </div>
+{!isLteOnly && (
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="add-sa-bands">
@@ -798,6 +811,7 @@ const ConnectionScenariosCard = ({
                 />
               </div>
             </div>
+            )}
 
             {/* Identity glyph */}
             <div className="space-y-2">
@@ -974,6 +988,7 @@ const ConnectionScenariosCard = ({
                 placeholder={t("scenarios.dialog.fields.lte_band_placeholder")}
               />
             </div>
+{!isLteOnly && (
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-sa-bands">
@@ -998,6 +1013,7 @@ const ConnectionScenariosCard = ({
                 />
               </div>
             </div>
+            )}
 
             {/* Identity glyph */}
             <div className="space-y-2">
