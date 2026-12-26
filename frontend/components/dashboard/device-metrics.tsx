@@ -497,13 +497,13 @@ const DeviceMetricsComponent = ({
 
         {/* ── NR Cell Distance (hidden on LTE-only modems such as EG18) ── */}
         {(() => {
-          const m = (data?.device?.model ?? "").toUpperCase();
+          const m = (deviceData?.model ?? "").toUpperCase();
           const lteOnly =
             m.startsWith("EG18") || m.startsWith("EG12") || m.startsWith("EP06") ||
             m.startsWith("EC25") || m.startsWith("EM12") || m.startsWith("EM06") ||
-            (Boolean(data?.device?.supported_lte_bands) &&
-              !data?.device?.supported_nsa_nr5g_bands &&
-              !data?.device?.supported_sa_nr5g_bands);
+            (Boolean(deviceData?.supported_lte_bands) &&
+              !deviceData?.supported_nsa_nr5g_bands &&
+              !deviceData?.supported_sa_nr5g_bands);
           if (lteOnly) return null;
           return (
         <PillRow

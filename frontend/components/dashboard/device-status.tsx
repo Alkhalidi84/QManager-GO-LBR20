@@ -269,7 +269,7 @@ const DeviceStatusComponent = ({
           ) : (
             <div className="grid aspect-square w-[188px] max-w-full place-items-center rounded-pill bg-surface-container p-[18px]">
               <img
-                src={(data?.device?.model ?? "").toUpperCase().startsWith("EG18") ? "/eg18-lbr20.svg" : "/device-icon.svg"}
+                src={(data?.model ?? "").toUpperCase().startsWith("EG18") ? "/eg18-lbr20.svg" : "/device-icon.svg"}
                 alt={t("device_status.icon_alt")}
                 className="size-full object-contain drop-shadow-[0_4px_6px_oklch(0.15_0.03_262_/_0.35)] dark:drop-shadow-[0_4px_8px_oklch(0.05_0.02_262_/_0.6)]"
               />
