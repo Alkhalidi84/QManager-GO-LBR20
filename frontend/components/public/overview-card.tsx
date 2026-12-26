@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -46,13 +46,13 @@ import { formatTemperature } from "@/types/modem-status";
 import { LoginDeviceName } from "../auth/login-device-name";
 
 // =============================================================================
-// OverviewCard — the public, unauthenticated splash at "/".
+// OverviewCard â€” the public, unauthenticated splash at "/".
 // =============================================================================
 // Retargeted to the Material-3 tonal language. The presentational units live in
 // ./overview/ so this file stays the orchestrator: data in, state resolved,
 // tiles out.
 //
-// Icons here are Material Symbols — the Icon-Boundary Rule now covers the
+// Icons here are Material Symbols â€” the Icon-Boundary Rule now covers the
 // sidebar, /dashboard, "/" and "/login/". `size` is passed at EVERY call site
 // because the component emits an inline `fontSize` that outranks `size-*`.
 // =============================================================================
@@ -65,7 +65,7 @@ const RETRY_SECONDS = 5;
  *
  * Two reasons it is a hook and not a bare `Date.now()`. First, purity: a value
  * read during render updates unpredictably whenever the component happens to
- * re-render. Second, and the one that matters here — the hook's error path
+ * re-render. Second, and the one that matters here â€” the hook's error path
  * never calls `setData`, so a sustained fetch failure stops re-rendering
  * entirely. Without an independent clock the age would freeze under a still-
  * rendering stale card, which is exactly the Saved-State Honesty failure the
@@ -102,7 +102,7 @@ const FAILURE_EMPTY_STATE_THRESHOLD = 3;
 
 type BodyMode =
   | "skeleton" // 1. first paint, no data yet
-  | "redirecting" // 2. setup_required → /setup/
+  | "redirecting" // 2. setup_required â†’ /setup/
   | "empty_fetch" // 3 & 4. fetch error, with or without prior data
   | "empty_unavailable" // 5. the poller itself reports unavailable
   | "bare_skeleton" // 6. no usable payload, but no error either
@@ -151,7 +151,7 @@ export default function OverviewCard({ embedded = false }: { embedded?: boolean 
   const [bandMetric, setBandMetric] = useState<BandMetric>("rsrp");
 
   // Recipe 07's "first paint only" gate. Flipped one frame after the first live
-  // render: rows mounted before the flip keep their 0→full growth; rows that
+  // render: rows mounted before the flip keep their 0â†’full growth; rows that
   // appear later (a carrier added mid-poll) settle in without re-growing, and
   // the 5 s poll never re-runs the entrance.
   const [metersPainted, setMetersPainted] = useState(false);
@@ -180,7 +180,7 @@ export default function OverviewCard({ embedded = false }: { embedded?: boolean 
     const tempBand = temperatureBand(data.temperature);
     // Two axes, not three. The retired Overall tile was the quality axis's only
     // home on this card, and the per-carrier rows that replaced it announce
-    // their own ramp stop in an sr-only word beside each figure — so keeping it
+    // their own ramp stop in an sr-only word beside each figure â€” so keeping it
     // here would announce the same verdict twice, once summed and once per row.
     const verdict = `${connectionLabel}|${tempBand}`;
 
@@ -216,12 +216,12 @@ export default function OverviewCard({ embedded = false }: { embedded?: boolean 
   const isEmpty = mode === "empty_fetch" || mode === "empty_unavailable";
   const busy = mode === "skeleton" || mode === "bare_skeleton";
 
-  // Footer caption suffix — one derivation, sharing the body's mode so the two
+  // Footer caption suffix â€” one derivation, sharing the body's mode so the two
   // can never contradict each other.
   const footerSuffix = isEmpty ? t("overview.footer.signin_works") : null;
 
   // The comp overrides this surface's previous "no card entrance" ruling. That
-  // ruling is right for product surfaces you load INTO a task — but the splash
+  // ruling is right for product surfaces you load INTO a task â€” but the splash
   // IS the arrival, and it is the first thing a visitor ever sees of QManager.
   return (
     <motion.section
@@ -442,7 +442,7 @@ function renderBody({
 
   return (
     <>
-      {/* Unreachable banner — the poller itself couldn't reach the modem's AT
+      {/* Unreachable banner â€” the poller itself couldn't reach the modem's AT
           layer (lte_state/nr_state come back "unknown" in this state), which
           is a harder failure than a merely-stale HTTP fetch. role="alert",
           and it takes the one-word "Offline" INTERNET tile's place explaining
@@ -458,7 +458,7 @@ function renderBody({
         </TonalBanner>
       )}
 
-      {/* Stale banner — a sentence, not a badge. A lone amber "Stale" chip
+      {/* Stale banner â€” a sentence, not a badge. A lone amber "Stale" chip
           states a fact you cannot act on; this says how old the reading is and
           offers a likely reason, and the zones beneath drop in opacity so the
           whole card reads as provisional. role="status", never "alert": stale
@@ -480,14 +480,14 @@ function renderBody({
         </TonalBanner>
       )}
 
-      {/* The zone cascade — 120ms, the CARD step, because these three zones are
+      {/* The zone cascade â€” 120ms, the CARD step, because these three zones are
           cards' worth of content stacked in a 24px gutter rather than rows
           sharing one border. `display: contents` so the container choreographs
           without becoming a box: the section's own flex gap still spaces the
           zones, and the container carries no visual props of its own.
 
           The banners sit OUTSIDE it deliberately. A banner is an arrival, not a
-          member of the sequence — waiting its turn behind two zones is exactly
+          member of the sequence â€” waiting its turn behind two zones is exactly
           the wrong behaviour for the element saying the modem is unreachable. */}
       <motion.div
         className="contents"
@@ -496,23 +496,23 @@ function renderBody({
         animate="visible"
       >
         {/* (b) Status pair -------------------------------------------------- */}
-        {/* FIRST, and that is the whole point of the reordering: status →
-            evidence → identity. A visitor arriving at this card is asking "is it
+        {/* FIRST, and that is the whole point of the reordering: status â†’
+            evidence â†’ identity. A visitor arriving at this card is asking "is it
             working", and the answer used to be the third thing on the page,
             underneath the carrier's name and a list of band numbers.
 
-            No aria-live here — per-poll numeric ticks would flood screen
+            No aria-live here â€” per-poll numeric ticks would flood screen
             readers. Verdict transitions go through the dedicated sr-only region
             above.
 
             THE 22rem CLIFF IS MEASURED. The plan proposed 18rem (288px) from
-            arithmetic, which a 390px phone clears by 6px — so the pair would go
+            arithmetic, which a 390px phone clears by 6px â€” so the pair would go
             2-up there. Measured in the browser, a 143px column minus the shape's
             30px of padding, the 40px disc and its 12px gap leaves 61px of
             eyebrow, and English "Temperature" needs 88px. The disc is new on
             this tile, so this clipping is new too: the tinted tile it replaced
             had the full column for its label. 22rem (352px) is the first step
-            where every eyebrow fits in every locale — a 172px column, 90px of
+            where every eyebrow fits in every locale â€” a 172px column, 90px of
             eyebrow, against Italian's 89px "Temperatura". Below it the pair
             stacks and each tile gets the whole width. */}
         <motion.div
@@ -541,10 +541,10 @@ function renderBody({
         {/* (c) Carriers ----------------------------------------------------- */}
         {/* The evidence. These rows are what the retired Overall tile was
             summarising, and they say it per carrier, on the ramp, with a toggle
-            to switch metric — strictly more than one word in a tile could. */}
+            to switch metric â€” strictly more than one word in a tile could. */}
         <motion.div
           variants={staggerItem}
-          className={cn("flex flex-col gap-3", embedded && "rounded-tile border border-border/75 bg-surface-container/45 p-4", dimmed, isStale && "opacity-70")}
+          className={cn("flex flex-col gap-3 rounded-tile border border-border/75 bg-surface-container/45 p-4", dimmed, isStale && "opacity-70")}
         >
           <div className="flex items-center justify-between gap-3">
             <span
@@ -591,7 +591,7 @@ function renderBody({
             the way the two zones above do.
 
             The 22rem cliff is MEASURED, not chosen (see the status pair above).
-            At 352px of content box a column is 112px, leaving 82px of eyebrow —
+            At 352px of content box a column is 112px, leaving 82px of eyebrow â€”
             enough for "Bandwidth" at 75px. Italian's "Larghezza di banda" wants
             136px and fits in NO 3-up at any card width: the card caps at 544px,
             which is a 144px column and 114px of eyebrow. That one truncates on
@@ -614,7 +614,7 @@ function renderBody({
             eyebrow={t("overview.header.network")}
             value={networkType}
           />
-          {/* Legacy key id `header.bands` now reads "Bandwidth" — kept (not
+          {/* Legacy key id `header.bands` now reads "Bandwidth" â€” kept (not
               renamed to .bandwidth) so installed language packs that mirror this
               id don't lose their translation. */}
           <TonalTile
