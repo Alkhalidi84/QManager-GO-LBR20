@@ -11,7 +11,7 @@ export function UnifiedAuthShell() {
 
   return (
     <div className="bg-background relative flex min-h-svh flex-col items-center justify-center p-4 sm:p-7">
-      <div className="obsidian-glass-panel bg-card relative w-full max-w-[1040px] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-whisper)]">
+      <div className="obsidian-glass-panel bg-card relative w-full max-w-[1040px] overflow-hidden rounded-[18px] border border-border/80 shadow-[var(--shadow-whisper)]">
         {/* Top-right controls inside the unified card */}
         <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5">
           <LoginLanguagePicker />

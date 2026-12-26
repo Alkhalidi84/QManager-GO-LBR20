@@ -168,7 +168,7 @@ export const HEADER = {
  * the marker would make step 00 a visual change. Later steps own that call.
  */
 export const CARD_SHELL =
-  "@container/card h-full gap-4 rounded-card border-0 px-6 py-6 shadow-[var(--shadow-whisper)]";
+  "@container/card h-full gap-4 rounded-card border-0 px-5 py-5 shadow-[var(--shadow-whisper)]";
 
 /**
  * The anchor card on the surface — `rounded-hero` (40px) rather than
@@ -179,7 +179,7 @@ export const CARD_SHELL =
  * is a grid with no anchor.
  */
 export const HERO_SHELL =
-  "@container/card gap-5 rounded-hero border-0 px-7 py-[26px] shadow-[var(--shadow-whisper)]";
+  "@container/card gap-4 rounded-card border-0 px-5 py-5 shadow-[var(--shadow-whisper)]";
 
 /**
  * Device Information — the right rail of the hero band.
@@ -203,7 +203,7 @@ export const HERO_SHELL =
  * the three in the header note. Reconciling it is a later, separate call.
  */
 export const SIDE_SHELL =
-  "@container/card h-full gap-4 rounded-hero border-0 bg-surface";
+  "@container/card h-full gap-3.5 rounded-card border-0 bg-surface";
 
 /**
  * Carrier Aggregation — the widest card on the surface, and a FOURTH shell.
@@ -229,7 +229,7 @@ export const SIDE_SHELL =
  * grammar call, and it belongs to a later, separate step.
  */
 export const CA_SHELL =
-  "@container/ca gap-4 rounded-hero border-0 px-7 py-6 shadow-[var(--shadow-whisper)]";
+  "@container/ca gap-4 rounded-card border-0 px-5 py-5 shadow-[var(--shadow-whisper)]";
 
 /**
  * A card's title.
@@ -266,7 +266,7 @@ export const CARD_DESC = "text-on-surface-variant text-sm leading-relaxed";
  * today at the shipped `text-sm`, because step 00 changes nothing that renders.
  */
 export const ROW = {
-  ROOT: "flex items-center justify-between gap-3 rounded-pill bg-surface-container px-4 py-2.5",
+  ROOT: "flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-surface-container/75 px-3.5 py-2",
   /** Mirrors ROOT's resolved height, for the skeleton. */
   HEIGHT: "h-10",
   KEY: "text-[13px]/5 font-semibold",
@@ -498,7 +498,7 @@ export const ORB = {
    * with 24px to spare, and the full-size orbs come back at the width they
    * were designed for.
    */
-  SCALE: "[--orb:min(92px,28cqw)] @lg/card:[--orb:152px]",
+  SCALE: "[--orb:min(82px,26cqw)] @lg/card:[--orb:108px]",
   /**
    * Three across at EVERY width. Stacked, the orbs ran ~456px of disc plus
    * three label blocks — roughly 600px before the reader reached anything else,

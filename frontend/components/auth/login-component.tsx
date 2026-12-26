@@ -424,7 +424,7 @@ export default function LoginComponent({ embedded = false }: { embedded?: boolea
               // splash gives its CTA. What that argument actually rejected is
               // the BANNER System's 15px -- a different rule about a different
               // surface.
-              "rounded-pill grid h-12 w-full place-items-center",
+              "rounded-field grid h-11 w-full place-items-center",
               EMPHASIS,
               // The locked state is a designed state, not a disabled one — the
               // default 50% disabled wash would make it look broken rather than
@@ -436,7 +436,7 @@ export default function LoginComponent({ embedded = false }: { embedded?: boolea
               "transition-colors duration-[var(--duration-standard)] ease-[var(--ease-standard)]",
               isLocked
                 ? "bg-surface-container-high text-on-surface-variant hover:bg-surface-container-high"
-                : "bg-primary text-primary-foreground shadow-[0_8px_24px_-6px_rgba(59,130,246,0.55)] hover:bg-primary/90",
+                : "bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white shadow-[0_8px_24px_-4px_rgba(59,130,246,0.55)] hover:brightness-110",
             )}
           >
             <SubmitLabel visible={!isSubmitting && !isLocked}>

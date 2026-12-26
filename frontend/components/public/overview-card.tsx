@@ -263,8 +263,7 @@ export default function OverviewCard({ embedded = false }: { embedded?: boolean 
           <h1 className={cn(CARD_TITLE, "truncate")}>
             {t("overview.title")}
           </h1>
-          {/* Self-skeletoning, and silent when the device has no hostname. */}
-          <LoginDeviceName />
+          {!embedded && <LoginDeviceName />}
         </div>
         <div className="ml-auto flex-none">
           {busy ? (
@@ -545,7 +544,7 @@ function renderBody({
             to switch metric — strictly more than one word in a tile could. */}
         <motion.div
           variants={staggerItem}
-          className={cn("flex flex-col gap-3", dimmed, isStale && "opacity-70")}
+          className={cn("flex flex-col gap-3", embedded && "rounded-tile border border-border/75 bg-surface-container/45 p-4", dimmed, isStale && "opacity-70")}
         >
           <div className="flex items-center justify-between gap-3">
             <span

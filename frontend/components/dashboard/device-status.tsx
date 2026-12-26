@@ -263,19 +263,7 @@ const DeviceStatusComponent = ({
             measurement: this card is `h-full`-locked to a left column carrying
             the hero PLUS the carrier pair, so it has slack, and the mark is
             part of what fills it. */}
-        <div className="flex justify-center pt-1.5 pb-2.5">
-          {isLoading ? (
-            <Skeleton className="aspect-square w-[188px] max-w-full rounded-pill" />
-          ) : (
-            <div className="grid aspect-square w-[188px] max-w-full place-items-center rounded-pill bg-surface-container p-[18px]">
-              <img
-                src={(data?.model ?? "").toUpperCase().startsWith("EG18") ? "/eg18-lbr20.svg" : "/device-icon.svg"}
-                alt={t("device_status.icon_alt")}
-                className="size-full object-contain drop-shadow-[0_4px_6px_oklch(0.15_0.03_262_/_0.35)] dark:drop-shadow-[0_4px_8px_oklch(0.05_0.02_262_/_0.6)]"
-              />
-            </div>
-          )}
-        </div>
+
 
         {isLoading ? (
           <>

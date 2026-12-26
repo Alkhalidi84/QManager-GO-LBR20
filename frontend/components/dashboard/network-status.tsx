@@ -437,7 +437,7 @@ const NetworkStatusComponent = ({
                     : isAirplaneMode
                       ? "bg-success-container text-on-success-container"
                       : hasNetwork
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-[#0F1B33] text-[#60A5FA] border-2 border-[#3B82F6]/85 shadow-[0_0_24px_rgba(59,130,246,0.32),inset_0_0_16px_rgba(59,130,246,0.18)]"
                         : "bg-surface-container-high text-on-surface-variant"
                 }`}
               >
@@ -497,7 +497,7 @@ const NetworkStatusComponent = ({
                 className={`${ORB.BOX} grid place-items-center rounded-pill transition-colors duration-(--duration-standard) ease-standard ${
                   unreachable || isAirplaneMode
                     ? MUTED_ORB
-                    : "bg-primary text-primary-foreground"
+                    : "bg-[#0F1B33] text-[#60A5FA] border-2 border-[#3B82F6]/85 shadow-[0_0_24px_rgba(59,130,246,0.32),inset_0_0_16px_rgba(59,130,246,0.18)]"
                 }`}
               >
                 {isAirplaneMode ? (

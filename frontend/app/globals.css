@@ -213,11 +213,11 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   /* Shape scale (DESIGN.md > Shapes). Radius carries size hierarchy. */
-  --radius-inline: 0.75rem; /* 12px: small inline affordances, code, skeletons */
-  --radius-field: 1.25rem; /*  20px: inputs, selects, small popovers */
-  --radius-tile: 1.75rem; /*   28px: inner tiles, carrier tiles, alignment slots */
-  --radius-card: 2.25rem; /*   36px: standard cards, dialogs */
-  --radius-hero: 2.5rem; /*    40px: hero surfaces, aggregation strip */
+  --radius-inline: 0.5rem; /*   8px: small inline affordances, code, skeletons */
+  --radius-field: 0.625rem; /* 10px: inputs, selects, buttons, small popovers */
+  --radius-tile: 0.75rem; /*   12px: inner tiles, carrier tiles, alignment slots */
+  --radius-card: 1rem; /*      16px: standard cards, dialogs */
+  --radius-hero: 1.125rem; /*  18px: hero surfaces, hardware console */
   --radius-pill: 9999px; /*    chips, buttons, nav items, metric rows, meters */
 
   /* Motion curves (DESIGN.md > Motion). Expressive in curve, still settled.
@@ -1051,4 +1051,13 @@
   box-shadow: 0 0 0 1000px #161e2e inset !important;
   caret-color: #f1f5f9 !important;
   transition: background-color 9999s ease-in-out 0s;
+}
+
+
+.dark [data-sidebar="menu-button"][data-active="true"] {
+  color: #ffffff !important;
+  font-weight: 600;
+}
+.dark [data-sidebar="menu-button"][data-active="true"] .material-symbol {
+  color: #ffffff !important;
 }
