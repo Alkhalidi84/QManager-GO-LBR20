@@ -98,7 +98,7 @@ const FALLBACK_RESET_ENDPOINT =
 
 const POLL_INTERVAL_MS = 2000;
 
-export function useBandwidth(defaultIface = "rmnet_data0"): UseBandwidthReturn {
+export function useBandwidth(defaultIface = "wwan0"): UseBandwidthReturn {
   const [data, setData] = useState<BandwidthSnapshot | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isResetting, setIsResetting] = useState(false);

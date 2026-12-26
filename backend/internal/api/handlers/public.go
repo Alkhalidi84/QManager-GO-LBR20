@@ -36,20 +36,22 @@ func (h *PublicHandler) Overview(w http.ResponseWriter, r *http.Request) {
 	var bands []map[string]interface{}
 	for _, cc := range status.CA {
 		bands = append(bands, map[string]interface{}{
-			"band": cc.Band,
-			"pci":  cc.PCI,
-			"rsrp": cc.RSRP,
-			"rsrq": cc.RSRQ,
-			"sinr": cc.SINR,
+			"band":          cc.Band,
+			"bandwidth_mhz": cc.BandwidthMHz,
+			"pci":           cc.PCI,
+			"rsrp":          cc.RSRP,
+			"rsrq":          cc.RSRQ,
+			"sinr":          cc.SINR,
 		})
 	}
 	if len(bands) == 0 && status.Band != "" {
 		bands = append(bands, map[string]interface{}{
-			"band": status.Band,
-			"pci":  status.PCID,
-			"rsrp": status.RSRP,
-			"rsrq": status.RSRQ,
-			"sinr": status.SINR,
+			"band":          status.Band,
+			"bandwidth_mhz": status.Network.TotalBandwidthMHz,
+			"pci":           status.PCID,
+			"rsrp":          status.RSRP,
+			"rsrq":          status.RSRQ,
+			"sinr":          status.SINR,
 		})
 	}
 

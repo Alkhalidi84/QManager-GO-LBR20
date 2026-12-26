@@ -95,6 +95,31 @@ function getNetworkDisplay(
             sublabelKey: "network.connected_4g",
             hasNetwork: true,
           };
+    case "WCDMA":
+    case "3G":
+    case "UMTS":
+    case "HSPA":
+    case "HSPA+":
+      return {
+        icon: <Md3gMobiledata className={ORB.GLYPH} />,
+        labelKey: "network.signal_3g",
+        sublabelKey: "network.connected_3g",
+        hasNetwork: true,
+      };
+    case "GSM":
+    case "2G":
+    case "EDGE":
+    case "GPRS":
+      return {
+        icon: (
+          <span className="font-bold tracking-tight text-2xl leading-none select-none">
+            2G
+          </span>
+        ),
+        labelKey: "network.signal_2g",
+        sublabelKey: "network.connected_2g",
+        hasNetwork: true,
+      };
     default:
       return {
         icon: <Md3gMobiledata className={ORB.GLYPH} />,
@@ -149,12 +174,12 @@ function getServiceColor(
     return "green";
   }
 
-  // LTE with carrier aggregation (LTE+) → green
-  if (type === "LTE" && caActive) {
+  // Connected or optimal on LTE, 3G, or 2G → green
+  if (serviceStatus === "optimal" || serviceStatus === "connected") {
     return "green";
   }
 
-  // Single-band LTE or 3G → yellow
+  // Limited or searching → yellow
   return "yellow";
 }
 

@@ -233,6 +233,10 @@ export function SignalHistoryComponent() {
   };
 
   const { key4G, key5G, unit, label } = getDataKeys();
+  const has5GData = useMemo(
+    () => chartData.some((d) => d[key5G as keyof SignalChartPoint] !== null && d[key5G as keyof SignalChartPoint] !== undefined),
+    [chartData, key5G],
+  );
 
   // Calculate the min value for the current signal type to use as baseline, so
   // the fill anchors at the data floor rather than at zero (RSRP is negative).
@@ -551,18 +555,20 @@ export function SignalHistoryComponent() {
               // `stroke-dasharray: 1` covers the whole line at any card width.
               pathLength={1}
             />
-            <Area
-              dataKey={key5G}
-              type="monotone"
-              fill={`url(#${id5G})`}
-              stroke={`var(--color-${key5G})`}
-              strokeWidth={3}
-              baseValue={baseValue}
-              connectNulls={false}
-              dot={newestDotRenderer(`var(--color-${key5G})`, lastIndexOf(key5G))}
-              {...seriesMotion}
-              pathLength={1}
-            />
+            {has5GData && (
+              <Area
+                dataKey={key5G}
+                type="monotone"
+                fill={`url(#${id5G})`}
+                stroke={`var(--color-${key5G})`}
+                strokeWidth={3}
+                baseValue={baseValue}
+                connectNulls={false}
+                dot={newestDotRenderer(`var(--color-${key5G})`, lastIndexOf(key5G))}
+                {...seriesMotion}
+                pathLength={1}
+              />
+            )}
             <ChartLegend
               content={
                 <ChartLegendContent className="justify-start gap-5 text-xs font-medium text-on-surface-variant" />

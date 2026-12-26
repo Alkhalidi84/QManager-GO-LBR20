@@ -109,6 +109,7 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 
 	hasQuimslot := false
 	hasCfun := false
+	hasModePref := false
 
 	settings := CellularSettings{
 		SimSlot:        1,
@@ -148,6 +149,7 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 			parts := strings.Split(line, ",")
 			if len(parts) >= 2 {
 				settings.ModePref = strings.Trim(strings.TrimSpace(parts[1]), "\"")
+				hasModePref = true
 			}
 		} else if strings.HasPrefix(line, `+QNWPREFCFG: "nr5g_disable_mode"`) {
 			parts := strings.Split(line, ",")
@@ -159,11 +161,14 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 		} else if strings.HasPrefix(line, `+QCFG: "nwscanmode"`) {
 			parts := strings.Split(line, ",")
 			if len(parts) >= 2 {
+				hasModePref = true
 				switch strings.TrimSpace(parts[1]) {
 				case "3":
 					settings.ModePref = "LTE"
 				case "2":
 					settings.ModePref = "WCDMA"
+				case "1":
+					settings.ModePref = "GSM"
 				default:
 					settings.ModePref = "AUTO"
 				}
@@ -240,6 +245,30 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 			"message": "Unable to read cellular settings from modem",
 		})
 		return
+	}
+
+	if !hasModePref {
+		if nwResp, nwErr := h.engine.Exec(`AT+QCFG="nwscanmode"`); nwErr == nil && nwResp != nil {
+			for _, l := range strings.Split(nwResp.Raw, "
+") {
+				line := strings.TrimSpace(l)
+				if strings.HasPrefix(line, `+QCFG: "nwscanmode"`) {
+					parts := strings.Split(line, ",")
+					if len(parts) >= 2 {
+						switch strings.TrimSpace(parts[1]) {
+						case "3":
+							settings.ModePref = "LTE"
+						case "2":
+							settings.ModePref = "WCDMA"
+						case "1":
+							settings.ModePref = "GSM"
+						default:
+							settings.ModePref = "AUTO"
+						}
+					}
+				}
+			}
+		}
 	}
 
 	var dualSlot *[]DualSlotEntry
@@ -383,14 +412,20 @@ func (h *CellularSettingsHandler) ApplySettings(w http.ResponseWriter, r *http.R
 				mode = 3
 			case "WCDMA":
 				mode = 2
+			case "GSM":
+				mode = 1
 			}
 			if _, legErr := h.engine.Exec(fmt.Sprintf(`AT+QCFG="nwscanmode",%d,1`, mode)); legErr != nil {
 				failedFields = append(failedFields, "mode_pref")
 			} else {
 				appliedFields = append(appliedFields, "mode_pref")
+				syncModemManagerAllowedMode(modePref)
+				scheduleWWANRecovery()
 			}
 		} else {
 			appliedFields = append(appliedFields, "mode_pref")
+			syncModemManagerAllowedMode(modePref)
+			scheduleWWANRecovery()
 		}
 	}
 

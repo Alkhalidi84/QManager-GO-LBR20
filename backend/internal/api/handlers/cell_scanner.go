@@ -73,17 +73,20 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		defer cancel()
 
-		// Execute AT+QSCAN=3,1 (Full sweep mode)
-		res, err := h.engine.ExecContextWithPriority(ctx, `AT+QSCAN=3,1`, atengine.PriorityHigh)
-		if err != nil || !strings.Contains(res.Raw, "+QSCAN:") {
-			// Fallback to AT+QSCAN=1 if 3,1 is unsupported on this firmware
-			res, err = h.engine.ExecContextWithPriority(ctx, `AT+QSCAN=1`, atengine.PriorityHigh)
+		// Try QSCAN modes in order: 3,1 (5G+LTE), 2,1 (LTE-only EG18/4G), 1,1, 1, 2
+		var res *atengine.Result
+		var err error
+		for _, cmd := range []string{`AT+QSCAN=3,1`, `AT+QSCAN=2,1`, `AT+QSCAN=1,1`, `AT+QSCAN=1`, `AT+QSCAN=2`} {
+			res, err = h.engine.ExecContextWithPriority(ctx, cmd, atengine.PriorityHigh)
+			if err == nil && res != nil && strings.Contains(res.Raw, "+QSCAN:") {
+				break
+			}
 		}
 
 		h.mu.Lock()
 		defer h.mu.Unlock()
 
-		if err != nil || !strings.Contains(res.Raw, "+QSCAN:") {
+		if err != nil || res == nil || !strings.Contains(res.Raw, "+QSCAN:") {
 			errMsg := "QSCAN execution failed"
 			if err != nil {
 				errMsg = err.Error()

@@ -415,10 +415,13 @@ function renderBody({
   const totalBandwidth =
     Math.round(bands.reduce((sum, b) => sum + (b.bandwidth_mhz || 0), 0) * 10) /
     10;
+  const rawBandwidth = (data.network as { bandwidth?: string }).bandwidth;
   const bandwidthValue =
     totalBandwidth > 0
       ? t("overview.bands.bandwidth", { bandwidth: totalBandwidth })
-      : t("overview.field.empty");
+      : rawBandwidth && rawBandwidth.trim() !== ""
+        ? rawBandwidth
+        : t("overview.field.empty");
 
   const connection = CONNECTION_TILE[connectionLabel];
   const temperature = TEMPERATURE_TILE[temperatureBand(data.temperature)];

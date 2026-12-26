@@ -45,7 +45,7 @@ interface PollingOption {
 const POLLING_OPTIONS: readonly PollingOption[] = [
   {
     mode: "active",
-    title: "Active (Cepat · 1s)",
+    title: "Active (Fast · 1s)",
     intervalSec: "1s",
     icon: ZapIcon,
     subtext:
@@ -53,7 +53,7 @@ const POLLING_OPTIONS: readonly PollingOption[] = [
   },
   {
     mode: "balanced",
-    title: "Balanced (Standar · 2s)",
+    title: "Balanced (Standard · 2s)",
     intervalSec: "2s",
     icon: GaugeIcon,
     subtext:
@@ -61,7 +61,7 @@ const POLLING_OPTIONS: readonly PollingOption[] = [
   },
   {
     mode: "low_power",
-    title: "Low Power (Hemat Daya · 5s)",
+    title: "Low Power (Power Save · 5s)",
     intervalSec: "5s",
     icon: MoonIcon,
     subtext:

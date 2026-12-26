@@ -53,22 +53,33 @@ func NewFrequencyLockHandler(engine *atengine.Engine) *FrequencyLockHandler {
 // Status handles GET /api/v1/cellular/frequency and GET /cgi-bin/quecmanager/frequency/status.sh
 func (h *FrequencyLockHandler) Status(w http.ResponseWriter, r *http.Request) {
 	// Query compound frequency lock info: AT+QNWCFG="lte_earfcn_lock";+QNWCFG="nr5g_earfcn_lock"
+	// On LTE-only modems (e.g. EG18-EA), nr5g_earfcn_lock returns ERROR, so fall back to LTE-only query.
+	freqRaw := ""
+	freqOK := false
 	rawResp, err := h.engine.Exec(`AT+QNWCFG="lte_earfcn_lock";+QNWCFG="nr5g_earfcn_lock"`)
-	if err != nil {
-		Error(w, http.StatusOK, "Unable to read frequency lock state from modem")
-		return
+	if err == nil && rawResp != nil {
+		freqRaw = rawResp.Raw
+		freqOK = true
+	} else if lteFreqResp, lteErr := h.engine.Exec(`AT+QNWCFG="lte_earfcn_lock"`); lteErr == nil && lteFreqResp != nil {
+		freqRaw = lteFreqResp.Raw
+		freqOK = true
 	}
 
-	state := ParseFrequencyStatus(rawResp.Raw)
+	state := ParseFrequencyStatus(freqRaw)
 
 	// Check tower lock state for mutual exclusion gating
 	// 1. LTE Tower Lock: AT+QNWLOCK="common/4g"
-	lteTowerResp, err := h.engine.Exec(`AT+QNWLOCK="common/4g"`)
-	if err != nil || strings.TrimSpace(lteTowerResp.Raw) == "" {
+	lteTowerResp, lteTowerErr := h.engine.Exec(`AT+QNWLOCK="common/4g"`)
+	if lteTowerErr != nil || lteTowerResp == nil || strings.TrimSpace(lteTowerResp.Raw) == "" {
 		state.TowerLockLTE = nil // null / unknown
 	} else {
 		locked := parseTowerLockLTE(lteTowerResp.Raw)
 		state.TowerLockLTE = &locked
+	}
+
+	if !freqOK && state.TowerLockLTE == nil {
+		Error(w, http.StatusOK, "Unable to read frequency lock state from modem")
+		return
 	}
 
 	// Small pause between commands
@@ -229,6 +240,7 @@ func (h *FrequencyLockHandler) handleLTELock(w http.ResponseWriter, req Frequenc
 			Error(w, http.StatusOK, "Failed to clear LTE frequency lock")
 			return
 		}
+		scheduleWWANRecovery()
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
 			"action":  "unlock",
@@ -277,6 +289,7 @@ func (h *FrequencyLockHandler) handleLTELock(w http.ResponseWriter, req Frequenc
 		return
 	}
 
+	scheduleWWANRecovery()
 	JSON(w, http.StatusOK, map[string]interface{}{
 		"success":     true,
 		"action":      "lock",

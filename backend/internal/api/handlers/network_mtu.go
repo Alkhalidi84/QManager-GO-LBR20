@@ -55,6 +55,7 @@ func (h *NetworkMTUHandler) GetMTU(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, map[string]interface{}{
 		"success":        true,
 		"current_mtu":    currentMTU,
+		"current_value":  currentMTU,
 		"configured_mtu": configuredMTU,
 		"is_enabled":     isEnabled,
 	})
@@ -107,7 +108,7 @@ func (h *NetworkMTUHandler) SetMTU(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Persist to firewall file
-	content := fmt.Sprintf("#!/bin/sh\n# QManager custom MTU config\nif [ -e /sys/class/net/rmnet_ipa0 ]; then\n  ip link set dev rmnet_ipa0 mtu %d 2>/dev/null || true\nfi\nfor iface in /sys/class/net/rmnet_data*; do\n  [ -e \"$iface\" ] || continue\n  ip link set dev $(basename \"$iface\") mtu %d 2>/dev/null || true\ndone\n", mtuVal, mtuVal)
+	content := fmt.Sprintf("#!/bin/sh\n# QManager custom MTU config\nfor iface in wwan0 rmnet_ipa0; do\n  if [ -e \"/sys/class/net/$iface\" ]; then\n    ip link set dev \"$iface\" mtu %d 2>/dev/null || true\n  fi\ndone\nfor iface in /sys/class/net/rmnet_data*; do\n  [ -e \"$iface\" ] || continue\n  ip link set dev $(basename \"$iface\") mtu %d 2>/dev/null || true\ndone\n", mtuVal, mtuVal)
 	_ = platform.AtomicWriteFile(mtuFirewallFile, []byte(content), 0755)
 
 	// Apply immediately to interfaces using Native Syscall

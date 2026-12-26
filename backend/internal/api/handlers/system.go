@@ -49,13 +49,6 @@ func (h *SystemHandler) Info(w http.ResponseWriter, r *http.Request) {
 		lteRelease = "Rel 16"
 		nrRelease = "Rel 16"
 	}
-	modelUpper := strings.ToUpper(h.identity.Model)
-	if strings.HasPrefix(modelUpper, "EG18") || strings.HasPrefix(modelUpper, "EG12") ||
-		strings.HasPrefix(modelUpper, "EP06") || strings.HasPrefix(modelUpper, "EC25") ||
-		strings.HasPrefix(modelUpper, "EM12") || strings.HasPrefix(modelUpper, "EM06") {
-		lteRelease = "LTE-A Cat 18 (Rel 12)"
-		nrRelease = ""
-	}
 
 	lanGateway := platform.GetDefaultGatewayIP()
 	wanIPv4, wanIPv6 := platform.GetInterfaceIP("rmnet_data0")
@@ -86,6 +79,14 @@ func (h *SystemHandler) Info(w http.ResponseWriter, r *http.Request) {
 				buildDate = data.Device.BuildDate
 			}
 		}
+	}
+
+	modelUpper := strings.ToUpper(model + " " + revision)
+	if strings.Contains(modelUpper, "EG18") || strings.Contains(modelUpper, "EG12") ||
+		strings.Contains(modelUpper, "EP06") || strings.Contains(modelUpper, "EC25") ||
+		strings.Contains(modelUpper, "EM12") || strings.Contains(modelUpper, "EM06") {
+		lteRelease = "LTE-A Cat 18 (Rel 12)"
+		nrRelease = ""
 	}
 
 	// Fetch public IP via curl / rmnet_data0 if available

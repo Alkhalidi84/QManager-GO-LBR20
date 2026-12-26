@@ -506,6 +506,8 @@ func (h *CellularHandler) LockBands(w http.ResponseWriter, r *http.Request) {
 		bandsStr = strings.Join(req.NRBands, ":")
 	}
 
+	scheduleWWANRecovery()
+
 	JSON(w, http.StatusOK, map[string]interface{}{
 		"success":        true,
 		"message":        "Bands updated successfully",
@@ -569,6 +571,7 @@ func (h *CellularHandler) LockTower(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	scheduleWWANRecovery()
 	Success(w, map[string]string{"message": "Tower locked successfully"})
 }
 
@@ -584,6 +587,7 @@ func (h *CellularHandler) UnlockTower(w http.ResponseWriter, r *http.Request) {
 		_, _ = h.engine.Exec(c)
 	}
 
+	scheduleWWANRecovery()
 	Success(w, map[string]string{"message": "Tower locks cleared"})
 }
 
@@ -654,6 +658,8 @@ func (h *CellularHandler) HandleTowerLockCGI(w http.ResponseWriter, r *http.Requ
 		Error(w, http.StatusInternalServerError, fmt.Sprintf("Tower lock failed: %v", err))
 		return
 	}
+
+	scheduleWWANRecovery()
 
 	JSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
