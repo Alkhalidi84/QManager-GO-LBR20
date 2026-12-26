@@ -168,13 +168,19 @@ const DeviceStatusComponent = ({
       value: data?.firmware || ABSENT,
       mono: true,
     },
-    { label: t("device_status.build_date"), value: data?.build_date || ABSENT },
-    {
-      label: t("device_status.phone_number"),
-      value: data?.phone_number || ABSENT,
-      mono: true,
-      private: true,
-    },
+    ...(data?.build_date
+      ? [{ label: t("device_status.build_date"), value: data.build_date }]
+      : []),
+    ...(data?.phone_number
+      ? [
+          {
+            label: t("device_status.phone_number"),
+            value: data.phone_number,
+            mono: true,
+            private: true,
+          },
+        ]
+      : []),
     {
       label: t("device_status.imsi"),
       value: data?.imsi || ABSENT,

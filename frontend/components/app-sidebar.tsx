@@ -227,7 +227,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarMenuItem>
         </SidebarMenu>
         <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center justify-center rounded-md border border-border/80 bg-surface-container/70 px-2.5 py-1 text-[11px] font-medium text-on-surface-variant">
+          <div className="flex items-center justify-center rounded-md border border-[#7C3AED]/40 bg-[#151226]/85 px-2.5 py-1 text-[11px] font-medium text-[#C4B5FD]">
             v1.2.1 · Obsidian Carbon Glass
           </div>
         </div>

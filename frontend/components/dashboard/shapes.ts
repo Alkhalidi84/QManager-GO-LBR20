@@ -78,7 +78,7 @@ export const PAGE_ROOT = "@container/main";
  * not step 00's call to make.
  */
 export const PAGE_GRID =
-  "grid grid-cols-1 gap-6 px-4 lg:px-6 @4xl/main:grid-cols-5";
+  "grid grid-cols-1 gap-4 px-4 lg:px-5 @4xl/main:grid-cols-5";
 
 /**
  * The bands the single entrance cascade staggers over.
@@ -95,7 +95,9 @@ export const BAND = {
   /** Anything that owns a whole page row. */
   FULL: "col-span-full",
   /** The hero + device-information band, restating the page grid one level down. */
-  TOP: "col-span-full grid grid-cols-1 gap-6 @4xl/main:grid-cols-5",
+  TOP: "col-span-full grid grid-cols-1 gap-4 @4xl/main:grid-cols-5",
+  /** Equal-height 2-column Bento pair with zero dead whitespace. */
+  PAIR: "col-span-full grid grid-cols-1 gap-4 @3xl/main:grid-cols-2",
   /** The hero column: 3 of 5 once the container is wide enough to split. */
   HERO_COL: "grid gap-4 col-span-1 @4xl/main:col-span-3",
   /** The device-information column: the remaining 2 of 5. */

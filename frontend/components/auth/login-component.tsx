@@ -436,7 +436,7 @@ export default function LoginComponent({ embedded = false }: { embedded?: boolea
               "transition-colors duration-[var(--duration-standard)] ease-[var(--ease-standard)]",
               isLocked
                 ? "bg-surface-container-high text-on-surface-variant hover:bg-surface-container-high"
-                : "bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white shadow-[0_8px_24px_-4px_rgba(59,130,246,0.55)] hover:brightness-110",
+                : "bg-gradient-to-r from-[#7C3AED] to-[#3B82F6] text-white shadow-[0_8px_24px_-4px_rgba(124,58,237,0.55)] hover:brightness-110",
             )}
           >
             <SubmitLabel visible={!isSubmitting && !isLocked}>

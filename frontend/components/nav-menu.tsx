@@ -102,7 +102,7 @@ export function NavMenu({
       <div
         aria-hidden="true"
         data-settling={settling}
-        className="nav-indicator bg-gradient-to-r from-[#2563EB] to-[#3B82F6] shadow-[0_6px_20px_-4px_rgba(59,130,246,0.55)] rounded-lg pointer-events-none absolute inset-x-0 top-0 will-change-transform"
+        className="nav-indicator bg-gradient-to-r from-[#7C3AED] to-[#3B82F6] shadow-[0_6px_20px_-4px_rgba(124,58,237,0.55)] rounded-lg pointer-events-none absolute inset-x-0 top-0 will-change-transform"
         style={{
           transform: `translateY(${box?.top ?? 0}px)`,
           height: box?.height ?? 0,

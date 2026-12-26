@@ -1,54 +1,62 @@
 "use client";
 
 import React from "react";
-import { useTranslation } from "react-i18next";
-
-import { HEADER } from "./shapes";
-
-// =============================================================================
-// Dashboard page header
-// =============================================================================
-// The h1 + description + rail pattern every other route family already has, and
-// the dashboard did not: the route opened straight onto a hero card, so the
-// page had no accessible heading at all and the sidebar's label was the only
-// thing naming it.
-//
-// The description is a hand-rolled `p`, NOT `CardDescription`. That primitive
-// hardcodes `text-muted-foreground`, a retired ink on this surface — every
-// dashboard card speaks its secondary text in `on-surface-variant`, and a
-// header that disagrees with the cards beneath it is the one place the
-// difference is most visible.
-//
-// `rail` now carries the Radio / Internet / Stale chips, moved out of
-// `network-status.tsx`: they answer "is the whole thing up?", which is a
-// question about the route rather than about any one card. It stays OPTIONAL,
-// and the slot renders nothing at all rather than an empty flex box when it is
-// omitted, so the header has no invisible gap on its end.
-//
-// The rail slot owns the flex row and its gap. `DashboardStatusRail` renders
-// `display: contents` so it contributes the stagger and nothing else — one
-// place to change the spacing, not two.
-// =============================================================================
+import { formatUptime } from "@/types/modem-status";
 
 export interface DashboardPageHeaderProps {
   /** Status chips, right-aligned on a wide container. */
   rail?: React.ReactNode;
+  uptimeSec?: number;
+  latencyMs?: number | null;
+  lteCategory?: string;
 }
 
-export function DashboardPageHeader({ rail }: DashboardPageHeaderProps) {
-  const { t } = useTranslation("dashboard");
+export function DashboardPageHeader({
+  rail,
+  uptimeSec,
+  latencyMs,
+  lteCategory,
+}: DashboardPageHeaderProps) {
+  const catLabel = lteCategory ? `LTE-A Cat ${lteCategory}` : "LTE-A Cat 18";
+  const uptimeLabel = uptimeSec && uptimeSec > 0 ? formatUptime(uptimeSec) : null;
+  const pingLabel =
+    latencyMs != null && Number.isFinite(latencyMs)
+      ? `${latencyMs.toFixed(1)} ms`
+      : null;
 
   return (
-    <div className={HEADER.ROOT}>
-      <div className={HEADER.TEXT}>
-        {/* DESIGN.md > Typography > Hierarchy fixes the page title at
-            text-3xl/700. The pre-auth 19/17/15/13 scale is scoped to `/` and
-            `/login/` only, and does not reach this route. */}
-        <h1 className={HEADER.TITLE}>{t("page.title")}</h1>
-        <p className={HEADER.DESC}>{t("page.description")}</p>
+    <div className="cyber-banner-panel relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-card border border-[#7C3AED]/40 bg-gradient-to-r from-[#17132D]/95 via-[#111524]/95 to-[#0D1A28]/95 px-5 py-3.5 shadow-[0_0_28px_-8px_rgba(124,58,237,0.4)]">
+      {/* Subtle violet-to-cyan top accent line */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#3B82F6] to-[#06B6D4]"
+      />
+
+      <div className="min-w-0">
+        <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          QManager <span className="text-[#8B5CF6]">·</span> Netgear Orbi LBR20
+        </h1>
+        <p className="truncate text-xs text-on-surface-variant">
+          Modem Control &amp; Carrier Aggregation Console
+        </p>
       </div>
 
-      {rail ? <div className={HEADER.RAIL}>{rail}</div> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {rail}
+        <span className="inline-flex items-center rounded-full border border-[#06B6D4]/45 bg-[#06B6D4]/12 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#67E8F9]">
+          {catLabel}
+        </span>
+        {uptimeLabel ? (
+          <span className="inline-flex items-center rounded-full border border-[#7C3AED]/45 bg-[#7C3AED]/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#C4B5FD]">
+            Uptime {uptimeLabel}
+          </span>
+        ) : null}
+        {pingLabel ? (
+          <span className="inline-flex items-center rounded-full border border-[#10B981]/45 bg-[#10B981]/12 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#6EE7B7]">
+            Ping {pingLabel}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

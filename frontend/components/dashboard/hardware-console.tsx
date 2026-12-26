@@ -105,12 +105,12 @@ export function HardwareConsole({
       {/* Main split hardware stage + live telemetry console */}
       <div className="grid grid-cols-1 @4xl/main:grid-cols-12">
         {/* Left: Studio 3D Isometric Hardware Cutaway Render */}
-        <div className="relative flex min-h-[245px] items-center justify-center overflow-hidden border-b border-border/70 bg-[#0D1520] @4xl/main:col-span-7 @4xl/main:border-r @4xl/main:border-b-0">
+        <div className="relative flex min-h-[215px] items-center justify-center overflow-hidden border-b border-border/70 bg-[#0D1520] @4xl/main:col-span-7 @4xl/main:border-r @4xl/main:border-b-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/hardware-console-hero.webp"
             alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
-            className="h-full w-full max-h-[305px] object-contain object-center select-none"
+            className="h-full w-full max-h-[255px] object-contain object-center select-none"
           />
           {/* Subtle obsidian edge vignette for seamless framing */}
           <div

@@ -457,7 +457,7 @@ export function CarrierAggregationComponent({
         {/* ── Per-carrier tiles ──
             Container-queried: the deck's fixed 4-column grid is desktop-only, and
             this dashboard is read on a phone beside the modem. */}
-        <div className="grid grid-cols-1 gap-3 @md/ca:grid-cols-2 @3xl/ca:grid-cols-4">
+        <div className={cn("grid grid-cols-1 gap-3", carriers.length === 2 ? "@md/ca:grid-cols-2" : carriers.length === 3 ? "@md/ca:grid-cols-3" : carriers.length >= 4 ? "@md/ca:grid-cols-2 @3xl/ca:grid-cols-4" : "")}>
           {resolved.map((c, i) => {
             const pct = rsrpToPercent(c.rsrp);
             // `now` is non-null wherever this runs: `resolved` can only be
