@@ -364,7 +364,7 @@ export function CellularSettingsCard({
     ...(!isLteOnlyModem
       ? [
           {
-            key: "nr5g_mode",
+            key: "nr5g_mode" as const,
             label: t(`${K}.rows.nr5g_mode.label`),
             consequence: t(`${K}.rows.nr5g_mode.consequence`),
             options: nr5gModeOptions,
