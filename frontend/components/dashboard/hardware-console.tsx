@@ -4,6 +4,7 @@ import React from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useBandwidth } from "@/hooks/use-bandwidth";
 import type { ModemStatus } from "@/types/modem-status";
 
 interface HardwareConsoleProps {
@@ -18,6 +19,13 @@ export function HardwareConsole({
   isLoading,
 }: HardwareConsoleProps) {
   const reachable = data?.modem_reachable ?? false;
+  const { currentIface } = useBandwidth();
+  const rxBps = currentIface?.current_rx_bps ?? 0;
+  const txBps = currentIface?.current_tx_bps ?? 0;
+  const rxActive = reachable && rxBps >= 2048;
+  const txActive = reachable && txBps >= 2048;
+  const rxDurSec = rxBps > 0 ? Math.max(0.65, Math.min(2.4, 2.4 - Math.log10(Math.max(rxBps / 1000, 1)) * 0.45)) : 2.0;
+  const txDurSec = txBps > 0 ? Math.max(0.75, Math.min(2.6, 2.6 - Math.log10(Math.max(txBps / 1000, 1)) * 0.45)) : 2.2;
   const network = data?.network ?? null;
   const device = data?.device ?? null;
   const connectivity = data?.connectivity ?? null;
@@ -111,46 +119,83 @@ export function HardwareConsole({
       <div className="grid grid-cols-1 @4xl/main:grid-cols-12">
         {/* Left: Studio 3D Isometric Hardware Cutaway Render */}
         <div className="relative flex min-h-[215px] items-center justify-center overflow-hidden border-b border-border/70 bg-[#0D1520] @4xl/main:col-span-7 @4xl/main:border-r @4xl/main:border-b-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/hardware-console-hero.webp"
-            alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
-            className="h-full w-full max-h-[255px] object-contain object-center select-none"
-          />
-          {/* Animated CoreTunnel-style double-helix neon energy flow between Orbi LBR20 and EG18-EA */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 220 60"
-            className="pointer-events-none absolute left-[35%] top-[56%] h-12 w-[30%] -translate-y-1/2 opacity-80"
-            fill="none"
-          >
-            <defs>
-              <linearGradient id="qmWaveCyan" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#06B6D4" />
-                <stop offset="50%" stopColor="#38BDF8" />
-                <stop offset="100%" stopColor="#8B5CF6" />
-              </linearGradient>
-              <linearGradient id="qmWaveViolet" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#A855F7" />
-                <stop offset="50%" stopColor="#7C3AED" />
-                <stop offset="100%" stopColor="#22D3EE" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M0 30 Q 28 8, 55 30 T 110 30 T 165 30 T 220 30"
-              stroke="url(#qmWaveCyan)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              className="qm-neon-wave-a"
+          <div className="relative aspect-[1040/560] w-full max-w-[475px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/hardware-console-hero.webp"
+              alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
+              className="h-full w-full object-contain object-center select-none"
             />
-            <path
-              d="M0 30 Q 28 52, 55 30 T 110 30 T 165 30 T 220 30"
-              stroke="url(#qmWaveViolet)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              className="qm-neon-wave-b"
-            />
-          </svg>
+            {/* Traffic-reactive light pulses riding directly on the original PCB traces */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1040 560"
+              className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
+              fill="none"
+            >
+              <defs>
+                <filter id="qmPcbGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="2.6" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              {/* RX (Download): luminous cyan pulses flowing from EG18-EA chip to Orbi LBR20 */}
+              {rxActive && (
+                <g filter="url(#qmPcbGlow)" stroke="#22D3EE" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path
+                    d="M522 248 L478 248 L442 284 L366 284"
+                    pathLength={100}
+                    className="qm-pcb-pulse-rx"
+                    style={{ "--qm-pulse-dur": `${rxDurSec.toFixed(2)}s`, animationDelay: "0s" } as React.CSSProperties}
+                  />
+                  <path
+                    d="M532 274 L486 274 L452 308 L368 308"
+                    pathLength={100}
+                    className="qm-pcb-pulse-rx"
+                    style={{ "--qm-pulse-dur": `${(rxDurSec * 1.12).toFixed(2)}s`, animationDelay: "-0.45s" } as React.CSSProperties}
+                  />
+                  <path
+                    d="M538 308 L492 308 L458 342 L370 342"
+                    pathLength={100}
+                    className="qm-pcb-pulse-rx"
+                    style={{ "--qm-pulse-dur": `${(rxDurSec * 0.94).toFixed(2)}s`, animationDelay: "-0.9s" } as React.CSSProperties}
+                  />
+                  <path
+                    d="M548 342 L498 342 L462 372 L374 372"
+                    pathLength={100}
+                    className="qm-pcb-pulse-rx"
+                    style={{ "--qm-pulse-dur": `${(rxDurSec * 1.2).toFixed(2)}s`, animationDelay: "-1.3s" } as React.CSSProperties}
+                  />
+                </g>
+              )}
+              {/* TX (Upload): electric violet pulses flowing from Orbi LBR20 to EG18-EA chip */}
+              {txActive && (
+                <g filter="url(#qmPcbGlow)" stroke="#A855F7" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <path
+                    d="M366 296 L446 296 L482 260 L528 260"
+                    pathLength={100}
+                    className="qm-pcb-pulse-tx"
+                    style={{ "--qm-pulse-dur": `${txDurSec.toFixed(2)}s`, animationDelay: "-0.2s" } as React.CSSProperties}
+                  />
+                  <path
+                    d="M368 325 L455 325 L490 290 L536 290"
+                    pathLength={100}
+                    className="qm-pcb-pulse-tx"
+                    style={{ "--qm-pulse-dur": `${(txDurSec * 1.15).toFixed(2)}s`, animationDelay: "-0.8s" } as React.CSSProperties}
+                  />
+                  <path
+                    d="M372 356 L460 356 L495 325 L544 325"
+                    pathLength={100}
+                    className="qm-pcb-pulse-tx"
+                    style={{ "--qm-pulse-dur": `${(txDurSec * 1.05).toFixed(2)}s`, animationDelay: "-1.35s" } as React.CSSProperties}
+                  />
+                </g>
+              )}
+            </svg>
+          </div>
           {/* Subtle obsidian edge vignette for seamless framing */}
           <div
             aria-hidden="true"

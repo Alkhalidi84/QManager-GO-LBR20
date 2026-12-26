@@ -55,6 +55,53 @@ interface CarrierAggregationProps {
  * secondary). A released carrier drops to a neutral surface step and keeps its
  * place, so a drop reads as a gap rather than a redraw.
  */
+const CA_PALETTE = [
+  {
+    topBar: "from-[#7C3AED] via-[#6366F1] to-[#3B82F6]",
+    glow: "shadow-[inset_0_1px_0_rgba(124,58,237,0.35),0_10px_28px_-16px_rgba(124,58,237,0.45)]",
+    border: "border-[#7C3AED]/40 bg-[#0D131F]/90",
+    bandText: "text-[#C4B5FD]",
+    chip: "border-[#7C3AED]/45 bg-[#7C3AED]/15 text-[#DDD6FE]",
+    meter: "bg-gradient-to-r from-[#7C3AED] to-[#60A5FA]",
+  },
+  {
+    topBar: "from-[#06B6D4] via-[#22D3EE] to-[#38BDF8]",
+    glow: "shadow-[inset_0_1px_0_rgba(6,182,212,0.35),0_10px_28px_-16px_rgba(6,182,212,0.45)]",
+    border: "border-[#06B6D4]/40 bg-[#0D131F]/90",
+    bandText: "text-[#67E8F9]",
+    chip: "border-[#06B6D4]/45 bg-[#06B6D4]/15 text-[#A5F3FC]",
+    meter: "bg-gradient-to-r from-[#06B6D4] to-[#38BDF8]",
+  },
+  {
+    topBar: "from-[#10B981] via-[#34D399] to-[#2DD4BF]",
+    glow: "shadow-[inset_0_1px_0_rgba(16,185,129,0.35),0_10px_28px_-16px_rgba(16,185,129,0.45)]",
+    border: "border-[#10B981]/40 bg-[#0D131F]/90",
+    bandText: "text-[#6EE7B7]",
+    chip: "border-[#10B981]/45 bg-[#10B981]/15 text-[#A7F3D0]",
+    meter: "bg-gradient-to-r from-[#10B981] to-[#34D399]",
+  },
+  {
+    topBar: "from-[#F59E0B] via-[#FBBF24] to-[#FB923C]",
+    glow: "shadow-[inset_0_1px_0_rgba(245,158,11,0.35),0_10px_28px_-16px_rgba(245,158,11,0.45)]",
+    border: "border-[#F59E0B]/40 bg-[#0D131F]/90",
+    bandText: "text-[#FCD34D]",
+    chip: "border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#FDE68A]",
+    meter: "bg-gradient-to-r from-[#F59E0B] to-[#FBBF24]",
+  },
+  {
+    topBar: "from-[#3B82F6] via-[#60A5FA] to-[#38BDF8]",
+    glow: "shadow-[inset_0_1px_0_rgba(59,130,246,0.35),0_10px_28px_-16px_rgba(59,130,246,0.45)]",
+    border: "border-[#3B82F6]/40 bg-[#0D131F]/90",
+    bandText: "text-[#93C5FD]",
+    chip: "border-[#3B82F6]/45 bg-[#3B82F6]/15 text-[#BFDBFE]",
+    meter: "bg-gradient-to-r from-[#3B82F6] to-[#60A5FA]",
+  },
+] as const;
+
+function carrierAccent(index: number) {
+  return CA_PALETTE[index % CA_PALETTE.length];
+}
+
 function segmentTone(c: ResolvedCarrier): string {
   if (c.released) return "bg-surface-container-high text-on-surface-variant";
   if (c.technology === "NR") {
@@ -329,7 +376,11 @@ export function CarrierAggregationComponent({
   const hasReleased = resolved.some((c) => c.released);
 
   return shell(
-    <Card className={CA_SHELL}>
+    <Card className={cn(CA_SHELL, "relative overflow-hidden")}>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#06B6D4] to-[#10B981]"
+      />
       {/* One tick cascade for the card: the aggregate bandwidth figure in the
           header, then each carrier tile's RSRP. The tile grid runs
           `grid-cols-1 -> @md:grid-cols-2 -> @3xl:grid-cols-4`, and no direction
@@ -421,37 +472,50 @@ export function CarrierAggregationComponent({
             The proportions still carry at a glance, and the stacked tiles below
             carry every label the segments give up. */}
         <div className="flex h-8 gap-1 @md/ca:h-12 @md/ca:gap-1.5" role="list">
-          {resolved.map((c, i) => (
-            <div
-              key={c.key}
-              role="listitem"
-              aria-label={t("ca.segment_label", {
-                band: c.band,
-                role: roleLabel(c),
-                bw: c.bandwidth_mhz,
-              })}
-              title={`${c.band} · ${roleLabel(c)} · ${c.bandwidth_mhz} MHz`}
-              style={{ width: `${shares[i]}%` }}
-              className={cn(
-                "ca-segment flex min-w-0 flex-col justify-center gap-px overflow-hidden rounded-tile py-1.5 whitespace-nowrap @md/ca:px-3.5",
-                // Grows in from nothing only when the radio ADDED this carrier.
-                // The inline width above stays the truth throughout, so a segment
-                // whose animation never runs is still exactly the right size.
-                hasDrawnChain && !previousKeys.has(c.key) && "ca-segment-enter",
-                segmentTone(c),
-              )}
-            >
-              <span className="hidden font-mono text-sm leading-[1.1] font-semibold @md/ca:block">
-                {c.band}
-              </span>
-              {/* No alpha on the ink: a released segment's pair measures 6.2:1
-                  and 85% opacity drops it under AA. It recedes by being smaller,
-                  not by being faded. */}
-              <span className="hidden text-xs font-medium tabular-nums @md/ca:block">
-                {c.bandwidth_mhz > 0 ? `${c.bandwidth_mhz} MHz` : t("ca.bw_unknown")}
-              </span>
-            </div>
-          ))}
+          {resolved.map((c, i) => {
+            const accent = carrierAccent(i);
+            return (
+              <div
+                key={c.key}
+                role="listitem"
+                aria-label={t("ca.segment_label", {
+                  band: c.band,
+                  role: roleLabel(c),
+                  bw: c.bandwidth_mhz,
+                })}
+                title={`${c.band} · ${roleLabel(c)} · ${c.bandwidth_mhz} MHz`}
+                style={{ width: `${shares[i]}%` }}
+                className={cn(
+                  "ca-segment relative flex min-w-0 flex-col justify-center gap-px overflow-hidden rounded-tile border py-1.5 whitespace-nowrap @md/ca:px-3.5",
+                  hasDrawnChain && !previousKeys.has(c.key) && "ca-segment-enter",
+                  c.released
+                    ? segmentTone(c)
+                    : cn(accent.border, accent.glow, "text-foreground"),
+                )}
+              >
+                {!c.released && (
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+                      accent.topBar,
+                    )}
+                  />
+                )}
+                <span
+                  className={cn(
+                    "hidden font-mono text-sm leading-[1.1] font-semibold @md/ca:block",
+                    !c.released && accent.bandText,
+                  )}
+                >
+                  {c.band}
+                </span>
+                <span className="hidden text-xs font-medium tabular-nums text-on-surface-variant @md/ca:block">
+                  {c.bandwidth_mhz > 0 ? `${c.bandwidth_mhz} MHz` : t("ca.bw_unknown")}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* ── Per-carrier tiles ──
@@ -466,25 +530,34 @@ export function CarrierAggregationComponent({
             // describe a reachable state.
             const minutes = Math.floor(releasedForMs(c, now ?? 0) / 60000);
 
+            const accent = carrierAccent(i);
             return (
               <div
                 key={c.key}
                 className={cn(
-                  "flex flex-col gap-[7px] rounded-tile px-3.5 py-[11px] transition-colors duration-(--duration-standard) ease-standard",
-                  tileTone(c),
+                  "relative flex flex-col gap-[7px] overflow-hidden rounded-tile border px-3.5 py-[11px] transition-all duration-(--duration-standard) ease-standard hover:-translate-y-0.5",
+                  c.released
+                    ? tileTone(c)
+                    : cn(accent.border, accent.glow, "text-foreground"),
                 )}
               >
+                {!c.released && (
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+                      accent.topBar,
+                    )}
+                  />
+                )}
                 <div className="flex items-center justify-between gap-2.5">
                   <span className="font-mono text-base font-semibold">
                     {c.band}
                   </span>
-                  {/* The role is text, never colour alone — it is the affordance
-                      that survives glare, greyscale, and the tile row scrolling
-                      out of view below the chain. */}
                   <span
                     className={cn(
-                      "shrink-0 rounded-pill px-2.5 py-1 text-xs font-semibold",
-                      roleChipTone(c),
+                      "shrink-0 rounded-pill border px-2.5 py-0.5 text-xs font-semibold",
+                      c.released ? roleChipTone(c) : accent.chip,
                     )}
                   >
                     {roleLabel(c)}
@@ -518,7 +591,7 @@ export function CarrierAggregationComponent({
                       <div
                         className={cn(
                           "ca-meter h-full origin-left rounded-pill",
-                          meterFillTone(c),
+                          c.released ? meterFillTone(c) : accent.meter,
                         )}
                         style={
                           {

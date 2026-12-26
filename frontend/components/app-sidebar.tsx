@@ -203,7 +203,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/dashboard">
+              <Link href="/dashboard" prefetch={false}>
                 {/* The Tonal Q. PRODUCT.md makes the mark the source of the
                     colour system, so the shell should show the mark itself, not
                     the horizontal lockup that was standing in for it. */}

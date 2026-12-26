@@ -32,6 +32,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { transitionStandard } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import { CARD_DESC, CARD_SHELL, CARD_TITLE } from "./shapes";
 import { useChartDrawIn, useChartSeriesMotion } from "@/hooks/use-chart-motion";
 import { useSignalHistory } from "@/hooks/use-signal-history";
@@ -80,6 +81,35 @@ const Y_AXIS_PAD = 5;
 
 /** The three metrics, in the mock's order. `labelKey` wires up locale strings
  *  that shipped months ago and were never read (the switcher was hardcoded). */
+const METRIC_THEME: Record<
+  string,
+  {
+    topBar: string;
+    pill: string;
+    lteColor: string;
+    nrColor: string;
+  }
+> = {
+  rsrp: {
+    topBar: "from-[#06B6D4] via-[#22D3EE] to-[#3B82F6]",
+    pill: "bg-gradient-to-r from-[#06B6D4] to-[#3B82F6] shadow-[0_0_16px_rgba(6,182,212,0.45)]",
+    lteColor: "#22D3EE",
+    nrColor: "#60A5FA",
+  },
+  rsrq: {
+    topBar: "from-[#7C3AED] via-[#A855F7] to-[#EC4899]",
+    pill: "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] shadow-[0_0_16px_rgba(168,85,247,0.45)]",
+    lteColor: "#A855F7",
+    nrColor: "#F472B6",
+  },
+  sinr: {
+    topBar: "from-[#10B981] via-[#34D399] to-[#2DD4BF]",
+    pill: "bg-gradient-to-r from-[#10B981] to-[#14B8A6] shadow-[0_0_16px_rgba(16,185,129,0.45)]",
+    lteColor: "#10B981",
+    nrColor: "#2DD4BF",
+  },
+};
+
 const SIGNAL_TYPES = [
   { id: "rsrp", labelKey: "signal_history.rsrp_label" },
   { id: "rsrq", labelKey: "signal_history.rsrq_label" },
@@ -195,12 +225,12 @@ export function SignalHistoryComponent() {
   const chartConfig = useMemo(
     () =>
       ({
-        rsrp4G: { label: t("signal_history.legend_lte"), color: "var(--chart-lte)" },
-        rsrp5G: { label: t("signal_history.legend_nr"), color: "var(--chart-nr)" },
-        rsrq4G: { label: t("signal_history.legend_lte"), color: "var(--chart-lte)" },
-        rsrq5G: { label: t("signal_history.legend_nr"), color: "var(--chart-nr)" },
-        sinr4G: { label: t("signal_history.legend_lte"), color: "var(--chart-lte)" },
-        sinr5G: { label: t("signal_history.legend_nr"), color: "var(--chart-nr)" },
+        rsrp4G: { label: t("signal_history.legend_lte"), color: METRIC_THEME.rsrp.lteColor },
+        rsrp5G: { label: t("signal_history.legend_nr"), color: METRIC_THEME.rsrp.nrColor },
+        rsrq4G: { label: t("signal_history.legend_lte"), color: METRIC_THEME.rsrq.lteColor },
+        rsrq5G: { label: t("signal_history.legend_nr"), color: METRIC_THEME.rsrq.nrColor },
+        sinr4G: { label: t("signal_history.legend_lte"), color: METRIC_THEME.sinr.lteColor },
+        sinr5G: { label: t("signal_history.legend_nr"), color: METRIC_THEME.sinr.nrColor },
       }) satisfies ChartConfig,
     [t],
   );
@@ -233,6 +263,7 @@ export function SignalHistoryComponent() {
   };
 
   const { key4G, key5G, unit, label } = getDataKeys();
+  const activeTheme = METRIC_THEME[signalType] ?? METRIC_THEME.rsrp;
   const has5GData = useMemo(
     () => chartData.some((d) => d[key5G as keyof SignalChartPoint] !== null && d[key5G as keyof SignalChartPoint] !== undefined),
     [chartData, key5G],
@@ -320,7 +351,7 @@ export function SignalHistoryComponent() {
               {signalType === type.id && (
                 <motion.span
                   layoutId={`${gradientId}-segment`}
-                  className="absolute inset-0 rounded-pill bg-primary"
+                  className={cn("absolute inset-0 rounded-pill", activeTheme.pill)}
                   transition={settled ? transitionStandard : { duration: 0 }}
                   aria-hidden="true"
                 />
@@ -436,7 +467,14 @@ export function SignalHistoryComponent() {
   }
 
   return (
-    <Card className={CARD_SHELL}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r transition-all duration-300",
+          activeTheme.topBar,
+        )}
+      />
       {header}
       <CardContent className="px-0">
         {/* A stale chart beats a blank card: with points in hand the error is a

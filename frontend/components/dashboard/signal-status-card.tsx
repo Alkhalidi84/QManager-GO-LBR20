@@ -184,7 +184,7 @@ export function SignalStatusCard({
   }
 
   return (
-    <Card className={cn(CARD_SHELL, "relative overflow-hidden justify-between")}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
       <div
         aria-hidden="true"
         className={cn(

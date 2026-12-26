@@ -1064,39 +1064,44 @@
 
 
 /* ---------------------------------------------------------------------------
-   Cyber-Obsidian v6.1 — CoreTunnel Neon Wave Flow & Card Motion
+   Cyber-Obsidian v6.2 — Traffic-Reactive PCB Trace Pulses & Layout Guard
    --------------------------------------------------------------------------- */
-@keyframes qm-wave-flow {
+html,
+body {
+  overflow-x: clip;
+}
+
+@keyframes qm-pcb-rx {
   0% {
-    stroke-dashoffset: 48;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes qm-pcb-tx {
+  0% {
+    stroke-dashoffset: 100;
   }
   100% {
     stroke-dashoffset: 0;
   }
 }
 
-@keyframes qm-wave-flow-reverse {
-  0% {
-    stroke-dashoffset: 0;
-  }
-  100% {
-    stroke-dashoffset: 48;
-  }
+.qm-pcb-pulse-rx {
+  stroke-dasharray: 18 82;
+  animation: qm-pcb-rx var(--qm-pulse-dur, 1.8s) linear infinite;
 }
 
-.qm-neon-wave-a {
-  stroke-dasharray: 12 6;
-  animation: qm-wave-flow 2.2s linear infinite;
-}
-
-.qm-neon-wave-b {
-  stroke-dasharray: 10 8;
-  animation: qm-wave-flow-reverse 2.8s linear infinite;
+.qm-pcb-pulse-tx {
+  stroke-dasharray: 15 85;
+  animation: qm-pcb-tx var(--qm-pulse-dur, 2.2s) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qm-neon-wave-a,
-  .qm-neon-wave-b {
+  .qm-pcb-pulse-rx,
+  .qm-pcb-pulse-tx {
     animation: none;
   }
 }

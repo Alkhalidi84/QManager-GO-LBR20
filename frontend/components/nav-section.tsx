@@ -205,7 +205,7 @@ export function NavSection({
               onClick={item.onClick}
               className={cn(item.status && STATUS_TONE[item.status.tone])}
             >
-              {item.onClick ? row : <Link href={item.url}>{row}</Link>}
+              {item.onClick ? row : <Link href={item.url} prefetch={false}>{row}</Link>}
             </SidebarMenuButton>
           );
 
@@ -252,7 +252,7 @@ export function NavSection({
                             pathname.startsWith(sub.url + "/")
                           }
                         >
-                          <Link href={sub.url}>
+                          <Link href={sub.url} prefetch={false}>
                             <span>{t(`items.${sub.t_key}`)}</span>
                           </Link>
                         </SidebarMenuSubButton>
