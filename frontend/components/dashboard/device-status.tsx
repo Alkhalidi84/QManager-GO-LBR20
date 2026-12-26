@@ -231,7 +231,7 @@ const DeviceStatusComponent = ({
     <Card className={cn(SIDE_SHELL, "relative overflow-hidden")}>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#3B82F6] to-[#7C3AED]"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#3B82F6] to-[#7C3AED]"
       />
       <DeviceCardHeader
         action={

@@ -379,7 +379,7 @@ export function CarrierAggregationComponent({
     <Card className={cn(CA_SHELL, "relative overflow-hidden")}>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#06B6D4] to-[#10B981]"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#06B6D4] to-[#10B981]"
       />
       {/* One tick cascade for the card: the aggregate bandwidth figure in the
           header, then each carrier tile's RSRP. The tile grid runs
@@ -497,7 +497,7 @@ export function CarrierAggregationComponent({
                   <div
                     aria-hidden="true"
                     className={cn(
-                      "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+                      "pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r",
                       accent.topBar,
                     )}
                   />
@@ -545,7 +545,7 @@ export function CarrierAggregationComponent({
                   <div
                     aria-hidden="true"
                     className={cn(
-                      "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+                      "pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r",
                       accent.topBar,
                     )}
                   />

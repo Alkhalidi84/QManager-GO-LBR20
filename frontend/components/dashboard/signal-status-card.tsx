@@ -112,6 +112,17 @@ interface SignalStatusCardProps {
   rows: SignalStatusRow[];
   isLoading: boolean;
   family: RadioFamily;
+  cellIdentity?: {
+    enodebId?: number | null;
+    sectorId?: number | null;
+    cellId?: number | null;
+    tac?: number | null;
+  };
+  channelBw?: {
+    bandwidthMhz?: number | null;
+    band?: string;
+    lteCategory?: string;
+  };
 }
 
 /**
@@ -145,6 +156,8 @@ export function SignalStatusCard({
   rows,
   isLoading,
   family,
+  cellIdentity,
+  channelBw,
 }: SignalStatusCardProps) {
   const { t } = useTranslation("dashboard");
   const stateDisplay = getStateDisplay(state);
@@ -188,7 +201,7 @@ export function SignalStatusCard({
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r",
+          "pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r",
           family === "nr"
             ? "from-[#06B6D4] via-[#3B82F6] to-[#7C3AED]"
             : "from-[#7C3AED] via-[#A855F7] to-[#06B6D4]",
@@ -422,6 +435,70 @@ export function SignalStatusCard({
           })}
         </motion.dl>
       </TickGroup>
+
+      {(cellIdentity || channelBw) && (
+        <div className="mt-auto grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
+          {/* Cell Identity mini-card */}
+          <div className="relative flex items-center gap-3 overflow-hidden rounded-tile border border-[#7C3AED]/35 bg-[#0D131F]/85 px-3.5 py-3 shadow-[inset_0_1px_0_rgba(124,58,237,0.22)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#6366F1]"
+            />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#7C3AED]/45 bg-[#7C3AED]/15 text-[#C4B5FD] shadow-[0_0_14px_rgba(124,58,237,0.35)]">
+              <MaterialSymbol name="cell_tower" size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold tracking-[0.08em] text-[#C4B5FD]/85 uppercase">
+                Cell Identity
+              </div>
+              <div className="truncate font-mono text-[15px] font-bold tabular-nums text-foreground">
+                {cellIdentity?.enodebId != null
+                  ? `eNB ${cellIdentity.enodebId}`
+                  : cellIdentity?.cellId != null
+                    ? `CID ${cellIdentity.cellId}`
+                    : "—"}
+              </div>
+              <div className="truncate font-mono text-[11px] text-on-surface-variant">
+                {[
+                  cellIdentity?.tac != null ? `TAC ${cellIdentity.tac}` : null,
+                  cellIdentity?.sectorId != null ? `Sec ${cellIdentity.sectorId}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Serving Tower"}
+              </div>
+            </div>
+          </div>
+
+          {/* Channel Bandwidth mini-card */}
+          <div className="relative flex items-center gap-3 overflow-hidden rounded-tile border border-[#06B6D4]/35 bg-[#0D131F]/85 px-3.5 py-3 shadow-[inset_0_1px_0_rgba(6,182,212,0.22)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#22D3EE] to-[#3B82F6]"
+            />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#06B6D4]/45 bg-[#06B6D4]/15 text-[#67E8F9] shadow-[0_0_14px_rgba(6,182,212,0.35)]">
+              <MaterialSymbol name="graphic_eq" size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold tracking-[0.08em] text-[#67E8F9]/85 uppercase">
+                Channel BW
+              </div>
+              <div className="truncate font-mono text-[15px] font-bold tabular-nums text-foreground">
+                {channelBw?.bandwidthMhz != null && channelBw.bandwidthMhz > 0
+                  ? `${channelBw.bandwidthMhz} MHz`
+                  : "—"}
+              </div>
+              <div className="truncate font-mono text-[11px] text-on-surface-variant">
+                {[
+                  channelBw?.band || null,
+                  channelBw?.lteCategory || "LTE-A Cat 18",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

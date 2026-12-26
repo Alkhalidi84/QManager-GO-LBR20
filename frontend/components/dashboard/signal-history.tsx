@@ -471,7 +471,7 @@ export function SignalHistoryComponent() {
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r transition-all duration-300",
+          "pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r transition-all duration-300",
           activeTheme.topBar,
         )}
       />

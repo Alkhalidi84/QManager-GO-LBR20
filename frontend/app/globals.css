@@ -1064,44 +1064,89 @@
 
 
 /* ---------------------------------------------------------------------------
-   Cyber-Obsidian v6.2 — Traffic-Reactive PCB Trace Pulses & Layout Guard
+   Cyber-Obsidian v6.3 — Global Card Accent Strip & Pixel-Exact PCB Mask Pulse
    --------------------------------------------------------------------------- */
 html,
 body {
   overflow-x: clip;
 }
 
-@keyframes qm-pcb-rx {
+/* Unified 2px glowing top accent bar across every Card on all QManager pages */
+.dark [data-slot="card"] {
+  position: relative;
+  overflow: hidden;
+}
+
+.dark [data-slot="card"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, #7C3AED 0%, #3B82F6 50%, #06B6D4 100%);
+  opacity: 0.9;
+}
+
+@keyframes qm-pcb-sweep-rx {
   0% {
-    stroke-dashoffset: 0;
+    background-position: 160% 0;
   }
   100% {
-    stroke-dashoffset: 100;
+    background-position: -60% 0;
   }
 }
 
-@keyframes qm-pcb-tx {
+@keyframes qm-pcb-sweep-tx {
   0% {
-    stroke-dashoffset: 100;
+    background-position: -60% 0;
   }
   100% {
-    stroke-dashoffset: 0;
+    background-position: 160% 0;
   }
 }
 
-.qm-pcb-pulse-rx {
-  stroke-dasharray: 18 82;
-  animation: qm-pcb-rx var(--qm-pulse-dur, 1.8s) linear infinite;
+.qm-pcb-mask-layer {
+  -webkit-mask-image: url("/pcb-traces-mask.png");
+  mask-image: url("/pcb-traces-mask.png");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
-.qm-pcb-pulse-tx {
-  stroke-dasharray: 15 85;
-  animation: qm-pcb-tx var(--qm-pulse-dur, 2.2s) linear infinite;
+.qm-pcb-sweep-rx {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(6, 182, 212, 0.25) 38%,
+    rgba(34, 211, 238, 1) 50%,
+    rgba(125, 211, 252, 0.95) 54%,
+    rgba(6, 182, 212, 0.2) 64%,
+    transparent 100%
+  );
+  background-size: 240% 100%;
+  animation: qm-pcb-sweep-rx var(--qm-pulse-dur, 1.8s) linear infinite;
+}
+
+.qm-pcb-sweep-tx {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(124, 58, 237, 0.2) 38%,
+    rgba(168, 85, 247, 0.95) 50%,
+    rgba(192, 132, 252, 0.9) 54%,
+    rgba(124, 58, 237, 0.2) 64%,
+    transparent 100%
+  );
+  background-size: 240% 100%;
+  animation: qm-pcb-sweep-tx var(--qm-pulse-dur, 2.2s) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qm-pcb-pulse-rx,
-  .qm-pcb-pulse-tx {
+  .qm-pcb-sweep-rx,
+  .qm-pcb-sweep-tx {
     animation: none;
   }
 }

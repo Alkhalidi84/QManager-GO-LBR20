@@ -56,6 +56,16 @@ const HomeComponent = () => {
 
   const networkType = data?.network?.type ?? "";
   const carrierComponents = data?.network?.carrier_components ?? [];
+  const pccLte = carrierComponents.find(
+    (c) => c.technology === "LTE" && c.type === "PCC",
+  );
+  const qengBwMap: Record<number, number> = { 0: 1.4, 1: 3, 2: 5, 3: 10, 4: 15, 5: 20 };
+  const primaryLteBwMhz =
+    pccLte?.bandwidth_mhz && pccLte.bandwidth_mhz > 0
+      ? pccLte.bandwidth_mhz
+      : data?.lte?.bandwidth != null
+        ? (qengBwMap[data.lte.bandwidth] ?? null)
+        : null;
 
   return (
     <motion.div
@@ -130,6 +140,17 @@ const HomeComponent = () => {
               <SignalStatusCard
                 family="lte"
                 isLoading={isLoading}
+                cellIdentity={{
+                  enodebId: data?.lte?.enodeb_id,
+                  sectorId: data?.lte?.sector_id,
+                  cellId: data?.lte?.cell_id,
+                  tac: data?.lte?.tac,
+                }}
+                channelBw={{
+                  bandwidthMhz: primaryLteBwMhz,
+                  band: data?.lte?.band,
+                  lteCategory: data?.device?.lte_category || "LTE-A Cat 18",
+                }}
                 {...buildSignalRows("lte", data?.lte ?? null, t)}
               />
             </motion.div>

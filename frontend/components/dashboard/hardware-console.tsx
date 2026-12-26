@@ -126,75 +126,21 @@ export function HardwareConsole({
               alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
               className="h-full w-full object-contain object-center select-none"
             />
-            {/* Traffic-reactive light pulses riding directly on the original PCB traces */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 1040 560"
-              className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
-              fill="none"
-            >
-              <defs>
-                <filter id="qmPcbGlow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feGaussianBlur stdDeviation="2.6" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-              {/* RX (Download): luminous cyan pulses flowing from EG18-EA chip to Orbi LBR20 */}
-              {rxActive && (
-                <g filter="url(#qmPcbGlow)" stroke="#22D3EE" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <path
-                    d="M522 248 L478 248 L442 284 L366 284"
-                    pathLength={100}
-                    className="qm-pcb-pulse-rx"
-                    style={{ "--qm-pulse-dur": `${rxDurSec.toFixed(2)}s`, animationDelay: "0s" } as React.CSSProperties}
-                  />
-                  <path
-                    d="M532 274 L486 274 L452 308 L368 308"
-                    pathLength={100}
-                    className="qm-pcb-pulse-rx"
-                    style={{ "--qm-pulse-dur": `${(rxDurSec * 1.12).toFixed(2)}s`, animationDelay: "-0.45s" } as React.CSSProperties}
-                  />
-                  <path
-                    d="M538 308 L492 308 L458 342 L370 342"
-                    pathLength={100}
-                    className="qm-pcb-pulse-rx"
-                    style={{ "--qm-pulse-dur": `${(rxDurSec * 0.94).toFixed(2)}s`, animationDelay: "-0.9s" } as React.CSSProperties}
-                  />
-                  <path
-                    d="M548 342 L498 342 L462 372 L374 372"
-                    pathLength={100}
-                    className="qm-pcb-pulse-rx"
-                    style={{ "--qm-pulse-dur": `${(rxDurSec * 1.2).toFixed(2)}s`, animationDelay: "-1.3s" } as React.CSSProperties}
-                  />
-                </g>
-              )}
-              {/* TX (Upload): electric violet pulses flowing from Orbi LBR20 to EG18-EA chip */}
-              {txActive && (
-                <g filter="url(#qmPcbGlow)" stroke="#A855F7" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                  <path
-                    d="M366 296 L446 296 L482 260 L528 260"
-                    pathLength={100}
-                    className="qm-pcb-pulse-tx"
-                    style={{ "--qm-pulse-dur": `${txDurSec.toFixed(2)}s`, animationDelay: "-0.2s" } as React.CSSProperties}
-                  />
-                  <path
-                    d="M368 325 L455 325 L490 290 L536 290"
-                    pathLength={100}
-                    className="qm-pcb-pulse-tx"
-                    style={{ "--qm-pulse-dur": `${(txDurSec * 1.15).toFixed(2)}s`, animationDelay: "-0.8s" } as React.CSSProperties}
-                  />
-                  <path
-                    d="M372 356 L460 356 L495 325 L544 325"
-                    pathLength={100}
-                    className="qm-pcb-pulse-tx"
-                    style={{ "--qm-pulse-dur": `${(txDurSec * 1.05).toFixed(2)}s`, animationDelay: "-1.35s" } as React.CSSProperties}
-                  />
-                </g>
-              )}
-            </svg>
+            {/* Pixel-exact traffic-reactive glow masked strictly to the original PCB circuit traces */}
+            {rxActive && (
+              <div
+                aria-hidden="true"
+                className="qm-pcb-mask-layer qm-pcb-sweep-rx pointer-events-none absolute inset-0 mix-blend-screen"
+                style={{ "--qm-pulse-dur": `${rxDurSec.toFixed(2)}s` } as React.CSSProperties}
+              />
+            )}
+            {txActive && (
+              <div
+                aria-hidden="true"
+                className="qm-pcb-mask-layer qm-pcb-sweep-tx pointer-events-none absolute inset-0 opacity-90 mix-blend-screen"
+                style={{ "--qm-pulse-dur": `${txDurSec.toFixed(2)}s` } as React.CSSProperties}
+              />
+            )}
           </div>
           {/* Subtle obsidian edge vignette for seamless framing */}
           <div
