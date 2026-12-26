@@ -258,23 +258,53 @@ func WriteHostlist(domains []string) error {
 	return platform.AtomicWriteFile(DPIHostlistFile, []byte(content), 0644)
 }
 
-// ApplyIptablesRule inserts REDIRECT rule for bridge0 LAN on ports 80 & 443.
+func detectLANBridge() string {
+	if _, err := os.Stat("/sys/class/net/br-lan"); err == nil {
+		return "br-lan"
+	}
+	return "bridge0"
+}
+
+func hasNftables() bool {
+	_, err := exec.LookPath("nft")
+	return err == nil
+}
+
+// ApplyIptablesRule inserts REDIRECT rule for LAN bridge (br-lan / bridge0) on ports 80 & 443.
 func ApplyIptablesRule() error {
 	RemoveIptablesRule()
+	lanIf := detectLANBridge()
 
-	// Direct iptables command
+	if hasNftables() {
+		script := fmt.Sprintf(
+			"add table inet qmanager_dpi\n"+
+				"add chain inet qmanager_dpi prerouting { type nat hook prerouting priority dstnat - 5; policy accept; }\n"+
+				"add rule inet qmanager_dpi prerouting iifname \"%s\" tcp dport { 80, 443 } counter redirect to :%s\n",
+			lanIf, DPIPort,
+		)
+		cmd := exec.Command("nft", "-f", "-")
+		cmd.Stdin = strings.NewReader(script)
+		_ = cmd.Run()
+		return nil
+	}
+
 	cmd := exec.Command("iptables", "-w", "5", "-t", "nat", "-I", "PREROUTING",
-		"-i", "bridge0", "-p", "tcp", "-m", "multiport", "--dports", "80,443",
+		"-i", lanIf, "-p", "tcp", "-m", "multiport", "--dports", "80,443",
 		"-j", "REDIRECT", "--to-ports", DPIPort)
 	_ = cmd.Run()
 	return nil
 }
 
-// RemoveIptablesRule flushes iptables redirect rules for port 989.
+// RemoveIptablesRule flushes redirect rules for port 989.
 func RemoveIptablesRule() {
+	if hasNftables() {
+		_ = exec.Command("nft", "delete", "table", "inet", "qmanager_dpi").Run()
+		return
+	}
+	lanIf := detectLANBridge()
 	for i := 0; i < 8; i++ {
 		cmd := exec.Command("iptables", "-w", "5", "-t", "nat", "-D", "PREROUTING",
-			"-i", "bridge0", "-p", "tcp", "-m", "multiport", "--dports", "80,443",
+			"-i", lanIf, "-p", "tcp", "-m", "multiport", "--dports", "80,443",
 			"-j", "REDIRECT", "--to-ports", DPIPort)
 		if err := cmd.Run(); err != nil {
 			break
@@ -282,18 +312,38 @@ func RemoveIptablesRule() {
 	}
 }
 
-// ApplyForceTCPRule blocks UDP 443 so QUIC drops to TCP.
+// ApplyForceTCPRule blocks UDP 443 on LAN bridge so QUIC drops to TCP.
 func ApplyForceTCPRule() error {
 	RemoveForceTCPRule()
-	cmd := exec.Command("iptables", "-w", "5", "-I", "FORWARD", "-i", "bridge0", "-p", "udp", "--dport", "443", "-j", "REJECT", "--reject-with", "icmp-port-unreachable")
+	lanIf := detectLANBridge()
+
+	if hasNftables() {
+		script := fmt.Sprintf(
+			"add table inet qmanager_quic\n"+
+				"add chain inet qmanager_quic forward { type filter hook forward priority filter - 5; policy accept; }\n"+
+				"add rule inet qmanager_quic forward iifname \"%s\" udp dport 443 counter reject with icmpx type port-unreachable\n",
+			lanIf,
+		)
+		cmd := exec.Command("nft", "-f", "-")
+		cmd.Stdin = strings.NewReader(script)
+		_ = cmd.Run()
+		return nil
+	}
+
+	cmd := exec.Command("iptables", "-w", "5", "-I", "FORWARD", "-i", lanIf, "-p", "udp", "--dport", "443", "-j", "REJECT", "--reject-with", "icmp-port-unreachable")
 	_ = cmd.Run()
 	return nil
 }
 
 // RemoveForceTCPRule removes QUIC blocking rule.
 func RemoveForceTCPRule() {
+	if hasNftables() {
+		_ = exec.Command("nft", "delete", "table", "inet", "qmanager_quic").Run()
+		return
+	}
+	lanIf := detectLANBridge()
 	for i := 0; i < 8; i++ {
-		cmd := exec.Command("iptables", "-w", "5", "-D", "FORWARD", "-i", "bridge0", "-p", "udp", "--dport", "443", "-j", "REJECT", "--reject-with", "icmp-port-unreachable")
+		cmd := exec.Command("iptables", "-w", "5", "-D", "FORWARD", "-i", lanIf, "-p", "udp", "--dport", "443", "-j", "REJECT", "--reject-with", "icmp-port-unreachable")
 		if err := cmd.Run(); err != nil {
 			break
 		}
@@ -302,6 +352,14 @@ func RemoveForceTCPRule() {
 
 // IsForceTCPActive checks if QUIC block rule exists.
 func IsForceTCPActive() bool {
+	if hasNftables() {
+		out, err := exec.Command("nft", "list", "table", "inet", "qmanager_quic").Output()
+		if err == nil {
+			s := string(out)
+			return strings.Contains(s, "udp dport 443")
+		}
+		return false
+	}
 	out, err := exec.Command("iptables", "-L", "FORWARD", "-n").Output()
 	if err != nil {
 		return false
@@ -409,8 +467,33 @@ func parseIptablesPackets(output string) int64 {
 	return 0
 }
 
-// GetPacketsProcessed counts packets hitting iptables rule if possible.
+// parseNftPackets extracts packet count from nftables counter output.
+func parseNftPackets(output string) int64 {
+	for _, l := range strings.Split(output, "
+") {
+		if strings.Contains(l, "redirect to :"+DPIPort) || strings.Contains(l, "packets ") {
+			fields := strings.Fields(l)
+			for i := 0; i < len(fields)-1; i++ {
+				if fields[i] == "packets" {
+					if pkts, err := strconv.ParseInt(fields[i+1], 10, 64); err == nil {
+						return pkts
+					}
+				}
+			}
+		}
+	}
+	return 0
+}
+
+// GetPacketsProcessed counts packets hitting nftables or iptables redirect rule.
 func (m *Manager) GetPacketsProcessed() int64 {
+	if hasNftables() {
+		out, err := exec.Command("nft", "list", "table", "inet", "qmanager_dpi").Output()
+		if err != nil {
+			return 0
+		}
+		return parseNftPackets(string(out))
+	}
 	out, err := exec.Command("iptables", "-t", "nat", "-L", "PREROUTING", "-v", "-n", "-x").Output()
 	if err != nil {
 		return 0
