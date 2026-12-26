@@ -31,6 +31,7 @@ import {
 } from "@/types/modem-status";
 import { TickingValue } from "@/components/ui/ticking-value";
 import { getValueColorClass } from "./signal-card-utils";
+import { RSSI_THRESHOLDS } from "./signal-rows";
 import { staggerRows, staggerRowItem } from "@/lib/motion";
 import {
   ABSENT,
