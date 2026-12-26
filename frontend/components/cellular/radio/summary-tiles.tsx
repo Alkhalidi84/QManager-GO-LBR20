@@ -99,34 +99,56 @@ const CAPTION = "text-xs text-on-surface-variant";
 const BANDWIDTH_DISC = "bg-downlink text-downlink-foreground";
 const MIMO_DISC = "bg-spatial text-spatial-foreground";
 
+const SUMMARY_ACCENTS = {
+  violet: {
+    topBar: "from-[#7C3AED] via-[#A855F7] to-[#6366F1]",
+    shell: "border border-[#7C3AED]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(124,58,237,0.28)]",
+    disc: "border border-[#7C3AED]/50 bg-[#7C3AED]/20 text-[#C4B5FD] shadow-[0_0_14px_rgba(124,58,237,0.35)]",
+  },
+  cyan: {
+    topBar: "from-[#06B6D4] via-[#22D3EE] to-[#38BDF8]",
+    shell: "border border-[#06B6D4]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(6,182,212,0.28)]",
+    disc: "border border-[#06B6D4]/50 bg-[#06B6D4]/20 text-[#67E8F9] shadow-[0_0_14px_rgba(6,182,212,0.35)]",
+  },
+  emerald: {
+    topBar: "from-[#10B981] via-[#34D399] to-[#2DD4BF]",
+    shell: "border border-[#10B981]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(16,185,129,0.28)]",
+    disc: "border border-[#10B981]/50 bg-[#10B981]/20 text-[#6EE7B7] shadow-[0_0_14px_rgba(16,185,129,0.35)]",
+  },
+  amber: {
+    topBar: "from-[#F59E0B] via-[#FBBF24] to-[#FB923C]",
+    shell: "border border-[#F59E0B]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(245,158,11,0.28)]",
+    disc: "border border-[#F59E0B]/50 bg-[#F59E0B]/20 text-[#FCD34D] shadow-[0_0_14px_rgba(245,158,11,0.35)]",
+  },
+} as const;
+
+type SummaryAccent = keyof typeof SUMMARY_ACCENTS;
+
 function Tile({
   glyph,
   label,
   children,
   caption,
   disc = NEUTRAL_DISC,
+  accent = "violet",
   captionClassName,
 }: {
   glyph: MaterialSymbolName;
   label: string;
   children: React.ReactNode;
   caption: React.ReactNode;
-  /**
-   * The disc's fill pair. There is deliberately no `tone` prop: the body is
-   * neutral on every tile, so a caller cannot tint one back. Making the wrong
-   * thing unreachable is cheaper than a comment asking nobody to do it.
-   */
   disc?: string;
-  /**
-   * Extra caption classes. Type only — the caption's COLOUR is fixed at
-   * `on-surface-variant` by `CAPTION` and is not a caller's decision. The one
-   * live use is `tabular-nums` on the bandwidth breakdown.
-   */
+  accent?: SummaryAccent;
   captionClassName?: string;
 }) {
+  const theme = SUMMARY_ACCENTS[accent];
   return (
-    <div className={cn(TILE_SHAPE.ROOT, NEUTRAL_TILE)}>
-      <span className={cn(TILE_SHAPE.DISC, disc)}>
+    <div className={cn(TILE_SHAPE.ROOT, NEUTRAL_TILE, "relative overflow-hidden", theme.shell)}>
+      <div
+        aria-hidden="true"
+        className={cn("pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r", theme.topBar)}
+      />
+      <span className={cn(TILE_SHAPE.DISC, disc, theme.disc)}>
         <MaterialSymbol name={glyph} filled size={28} />
       </span>
       <div className="flex min-w-0 flex-col gap-[3px]">
@@ -260,6 +282,7 @@ export function SummaryTiles({ mode, summary, mimo }: SummaryTilesProps) {
     <div className={TILE_SHAPE.GRID}>
       <Tile
         glyph="cell_tower"
+        accent="violet"
         label={t("radio_info.tiles.network.label")}
         disc={net.disc}
         caption={t(net.captionKey)}
@@ -309,6 +332,7 @@ export function SummaryTiles({ mode, summary, mimo }: SummaryTilesProps) {
 
       <Tile
         glyph="layers"
+        accent="emerald"
         label={t("radio_info.tiles.carriers.label")}
         /* No `disc` — Carriers is the one tile with no honest hue. It reports a
            COUNT, which is neither a direction, a radio, nor a state. It wore
@@ -342,6 +366,7 @@ export function SummaryTiles({ mode, summary, mimo }: SummaryTilesProps) {
           into parallel legs, which is what MIMO physically is. */}
       <Tile
         glyph="alt_route"
+        accent="amber"
         label={t("radio_info.tiles.mimo.label")}
         disc={MIMO_DISC}
         caption={

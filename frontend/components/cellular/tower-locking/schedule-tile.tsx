@@ -224,9 +224,13 @@ export function ScheduleTile({ config, onScheduleChange }: ScheduleTileProps) {
   const noDays = enabled && days.length === 0;
 
   return (
-    <div className={`${AUTO_TILE.ROOT} h-full`}>
+    <div className={`${AUTO_TILE.ROOT} relative h-full overflow-hidden border border-[#10B981]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(16,185,129,0.25)]`}>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#2DD4BF]"
+      />
       <div className={AUTO_TILE.HEAD}>
-        <span className={AUTO_TILE.DISC} aria-hidden="true">
+        <span className={`${AUTO_TILE.DISC} border border-[#10B981]/50 bg-[#10B981]/20 text-[#6EE7B7] shadow-[0_0_14px_rgba(16,185,129,0.32)]`} aria-hidden="true">
           <MaterialSymbol name="schedule" size={20} />
         </span>
         <span className={AUTO_TILE.TITLE}>

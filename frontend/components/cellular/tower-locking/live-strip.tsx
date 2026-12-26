@@ -94,6 +94,33 @@ import {
 // card.tsx` reads, so the two surfaces cannot disagree about what a tint means.
 // =============================================================================
 
+const TOWER_CARRIER_PALETTE = [
+  {
+    topBar: "from-[#7C3AED] via-[#A855F7] to-[#6366F1]",
+    shell: "border border-[#7C3AED]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(124,58,237,0.28)]",
+    tag: "border-[#7C3AED]/50 bg-[#7C3AED]/20 text-[#DDD6FE]",
+    action: "border border-[#7C3AED]/45 bg-[#7C3AED]/20 text-[#DDD6FE] hover:bg-[#7C3AED]/35",
+  },
+  {
+    topBar: "from-[#06B6D4] via-[#22D3EE] to-[#38BDF8]",
+    shell: "border border-[#06B6D4]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(6,182,212,0.28)]",
+    tag: "border-[#06B6D4]/50 bg-[#06B6D4]/20 text-[#A5F3FC]",
+    action: "border border-[#06B6D4]/45 bg-[#06B6D4]/20 text-[#A5F3FC] hover:bg-[#06B6D4]/35",
+  },
+  {
+    topBar: "from-[#10B981] via-[#34D399] to-[#2DD4BF]",
+    shell: "border border-[#10B981]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(16,185,129,0.28)]",
+    tag: "border-[#10B981]/50 bg-[#10B981]/20 text-[#A7F3D0]",
+    action: "border border-[#10B981]/45 bg-[#10B981]/20 text-[#A7F3D0] hover:bg-[#10B981]/35",
+  },
+  {
+    topBar: "from-[#F59E0B] via-[#FBBF24] to-[#FB923C]",
+    shell: "border border-[#F59E0B]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(245,158,11,0.28)]",
+    tag: "border-[#F59E0B]/50 bg-[#F59E0B]/20 text-[#FDE68A]",
+    action: "border border-[#F59E0B]/45 bg-[#F59E0B]/20 text-[#FDE68A] hover:bg-[#F59E0B]/35",
+  },
+] as const;
+
 export interface TowerLiveStripProps {
   modemState: TowerModemState | null;
   /** Live QCAINFO carriers from `useModemStatus`. */
@@ -254,11 +281,15 @@ export function TowerLiveStrip({
       ) : (
         <div
           role="status"
-          className={`${VERDICT_BLOCK.ROOT} ${verdictTone.fill}`}
+          className={`${VERDICT_BLOCK.ROOT} ${verdictTone.fill} relative overflow-hidden border border-[#3B82F6]/30 bg-[#0D131F]/85`}
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#3B82F6] to-[#06B6D4]"
+          />
           <span
             aria-hidden="true"
-            className={`${VERDICT_BLOCK.DISC} ${verdictTone.disc}`}
+            className={`${VERDICT_BLOCK.DISC} ${verdictTone.disc} border border-[#3B82F6]/45 bg-[#3B82F6]/20 text-[#93C5FD] shadow-[0_0_18px_rgba(59,130,246,0.35)]`}
           >
             <MaterialSymbol name={verdictTone.glyph} size={26} filled />
           </span>
@@ -306,7 +337,8 @@ export function TowerLiveStrip({
         ) : (
           <div className="flex flex-col gap-3">
             <div className={CARRIER_GRID} role="list">
-              {onAir.map((c) => {
+              {onAir.map((c, idx) => {
+                const theme = TOWER_CARRIER_PALETTE[idx % TOWER_CARRIER_PALETTE.length];
                 const { addressable, gate, pickable } = pickState(c);
                 const locked = isLockTarget(c, modemState);
                 const quality = getSignalQuality(c.rsrp, RSRP_THRESHOLDS);
@@ -322,14 +354,18 @@ export function TowerLiveStrip({
                   <div
                     key={`${c.technology}-${c.type}-${c.band}-${c.earfcn ?? "x"}`}
                     role="listitem"
-                    className={`${CARRIER_TILE.ROOT} ${locked ? CARRIER_TILE.MATCH : ""}`}
+                    className={`${CARRIER_TILE.ROOT} relative overflow-hidden ${theme.shell} ${locked ? CARRIER_TILE.MATCH : ""}`}
                   >
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r ${theme.topBar}`}
+                    />
                     <div className={CARRIER_TILE.HEAD}>
                       {/* IDENTITY, not health: `nr`/`lte` say which radio this
                           tile belongs to and never mean "healthy". */}
                       <Tag
                         variant={c.technology === "LTE" ? "lte" : "nr"}
-                        className="flex-none"
+                        className={`flex-none ${theme.tag}`}
                       >
                         {t(techKey(c.technology))} {c.type}
                       </Tag>
@@ -380,7 +416,7 @@ export function TowerLiveStrip({
                               onClick={
                                 pickable ? () => onPickCarrier(c) : undefined
                               }
-                              className={CARRIER_TILE.ACTION}
+                              className={`${CARRIER_TILE.ACTION} ${theme.action}`}
                               /* The reason travels with the NAME too: a screen
                                  reader that hears "Use B3 / PCI 135 for LTE"
                                  has been told this control works. */

@@ -67,30 +67,52 @@ export function LocalUploadCard(): React.JSX.Element {
 
   const pollUntilOnline = React.useCallback(async () => {
     const start = Date.now();
-    const maxWaitMs = 45000;
-    // Wait 2.5s for opkg to restart qmanager before polling
-    await new Promise((r) => setTimeout(r, 2500));
+    const maxWaitMs = 60000;
+    let sawRestart = false;
+    // Wait 3s for detached opkg script to begin installing
+    await new Promise((r) => setTimeout(r, 3000));
     while (Date.now() - start < maxWaitMs) {
       try {
-        const res = await fetch("/cgi-bin/quecmanager/device/about.sh", {
+        const res = await fetch("/cgi-bin/quecmanager/system/update_upload.sh", {
           cache: "no-store",
           credentials: "include",
         });
         if (res.ok) {
-          setPhase("done");
-          setStatusMessage("QManager updated and restarted successfully. Reloading...");
-          setTimeout(() => {
-            window.location.reload();
-          }, 1200);
-          return;
+          const st = await res.json().catch(() => ({}));
+          const status = String(st.status || "");
+          if (status.startsWith("failed:")) {
+            setPhase("error");
+            setStatusMessage(
+              st.log
+                ? `opkg install failed: ${String(st.log).slice(-280)}`
+                : `opkg install exited with ${status}`,
+            );
+            return;
+          }
+          if (status === "done" || sawRestart) {
+            setPhase("done");
+            setStatusMessage("QManager updated and restarted successfully. Reloading...");
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+            return;
+          }
+          if (status === "restarting") {
+            sawRestart = true;
+            setStatusMessage("Package installed. Restarting QManager service...");
+          } else if (status === "installing") {
+            setStatusMessage("Installing package via opkg...");
+          }
         }
       } catch {
-        // Service is restarting — continue polling
+        // Service is restarting right now
+        sawRestart = true;
+        setStatusMessage("Restarting QManager service...");
       }
       await new Promise((r) => setTimeout(r, 2000));
     }
     setPhase("done");
-    setStatusMessage("Installation completed. Please refresh the page if it does not reload automatically.");
+    setStatusMessage("Update finished. Please hard-refresh (Ctrl+Shift+R) if the page does not reload.");
   }, []);
 
   const handleInstall = async () => {

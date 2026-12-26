@@ -281,9 +281,16 @@ export function TowerAutomationTiles({
       variants={staggerRows}
     >
       {/* --- Survive a reboot ---------------------------------------------- */}
-      <motion.div variants={staggerRowItem} className={AUTO_TILE.ROOT}>
+      <motion.div
+        variants={staggerRowItem}
+        className={`${AUTO_TILE.ROOT} relative overflow-hidden border border-[#7C3AED]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(124,58,237,0.25)]`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#6366F1]"
+        />
         <div className={AUTO_TILE.HEAD}>
-          <span className={AUTO_TILE.DISC} aria-hidden="true">
+          <span className={`${AUTO_TILE.DISC} border border-[#7C3AED]/50 bg-[#7C3AED]/20 text-[#C4B5FD] shadow-[0_0_14px_rgba(124,58,237,0.32)]`} aria-hidden="true">
             <MaterialSymbol name="restart_alt" size={20} />
           </span>
           <span className={AUTO_TILE.TITLE}>
@@ -313,9 +320,16 @@ export function TowerAutomationTiles({
       </motion.div>
 
       {/* --- Release on bad signal ----------------------------------------- */}
-      <motion.div variants={staggerRowItem} className={AUTO_TILE.ROOT}>
+      <motion.div
+        variants={staggerRowItem}
+        className={`${AUTO_TILE.ROOT} relative overflow-hidden border border-[#06B6D4]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(6,182,212,0.25)]`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#22D3EE] to-[#38BDF8]"
+        />
         <div className={AUTO_TILE.HEAD}>
-          <span className={AUTO_TILE.DISC} aria-hidden="true">
+          <span className={`${AUTO_TILE.DISC} border border-[#06B6D4]/50 bg-[#06B6D4]/20 text-[#67E8F9] shadow-[0_0_14px_rgba(6,182,212,0.32)]`} aria-hidden="true">
             <MaterialSymbol name="shield" size={20} />
           </span>
           <span className={AUTO_TILE.TITLE}>

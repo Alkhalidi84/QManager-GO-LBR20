@@ -124,6 +124,33 @@ import {
 // carrier existed a moment ago.
 // =============================================================================
 
+const BAND_TILE_PALETTE = [
+  {
+    topBar: "from-[#7C3AED] via-[#A855F7] to-[#6366F1]",
+    shell: "border border-[#7C3AED]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(124,58,237,0.28)]",
+    disc: "border border-[#7C3AED]/50 bg-[#7C3AED]/20 text-[#C4B5FD] shadow-[0_0_14px_rgba(124,58,237,0.35)]",
+    bwPill: "rounded-pill border border-[#7C3AED]/45 bg-[#7C3AED]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#DDD6FE]",
+  },
+  {
+    topBar: "from-[#06B6D4] via-[#22D3EE] to-[#38BDF8]",
+    shell: "border border-[#06B6D4]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(6,182,212,0.28)]",
+    disc: "border border-[#06B6D4]/50 bg-[#06B6D4]/20 text-[#67E8F9] shadow-[0_0_14px_rgba(6,182,212,0.35)]",
+    bwPill: "rounded-pill border border-[#06B6D4]/45 bg-[#06B6D4]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#A5F3FC]",
+  },
+  {
+    topBar: "from-[#10B981] via-[#34D399] to-[#2DD4BF]",
+    shell: "border border-[#10B981]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(16,185,129,0.28)]",
+    disc: "border border-[#10B981]/50 bg-[#10B981]/20 text-[#6EE7B7] shadow-[0_0_14px_rgba(16,185,129,0.35)]",
+    bwPill: "rounded-pill border border-[#10B981]/45 bg-[#10B981]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#A7F3D0]",
+  },
+  {
+    topBar: "from-[#F59E0B] via-[#FBBF24] to-[#FB923C]",
+    shell: "border border-[#F59E0B]/40 bg-[#0D131F]/85 shadow-[inset_0_1px_0_rgba(245,158,11,0.28)]",
+    disc: "border border-[#F59E0B]/50 bg-[#F59E0B]/20 text-[#FCD34D] shadow-[0_0_14px_rgba(245,158,11,0.35)]",
+    bwPill: "rounded-pill border border-[#F59E0B]/45 bg-[#F59E0B]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#FDE68A]",
+  },
+] as const;
+
 export interface LiveBandHeroProps {
   failover: FailoverState;
   /** Active carrier components from `useModemStatus` (QCAINFO). */
@@ -411,7 +438,8 @@ export function LiveBandHero({
             />
           ) : (
             <div className={HERO_ONAIR_GRID} role="list">
-              {onAir.map((c) => {
+              {onAir.map((c, idx) => {
+                const theme = BAND_TILE_PALETTE[idx % BAND_TILE_PALETTE.length];
                 const quality = getSignalQuality(c.rsrp, RSRP_THRESHOLDS);
                 // `null` for `none`, and that single null drives all three
                 // channels below: no meter fill, no ramp ink on the numeral, and
@@ -452,7 +480,7 @@ export function LiveBandHero({
                   <div
                     key={`${c.technology}-${c.type}-${c.band}-${c.earfcn ?? "x"}`}
                     role="listitem"
-                    className={HERO_ONAIR_TILE.ROOT}
+                    className={`${HERO_ONAIR_TILE.ROOT} overflow-hidden ${theme.shell}`}
                     // The visible `nr`/`lte` and `PCC`/`SCC` tags this tile used
                     // to carry are gone — the disc's fill and glyph say which
                     // radio, and `sortCarriers()`'s ordering says which carrier
@@ -464,7 +492,11 @@ export function LiveBandHero({
                     {/* Channel bandwidth, pinned to the tile's top-right
                         corner — `absolute`, out of `TOP`'s flow entirely. See
                         `HERO_ONAIR_TILE.BANDWIDTH` for why. */}
-                    <span className={HERO_ONAIR_TILE.BANDWIDTH}>
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r ${theme.topBar}`}
+                    />
+                    <span className={`${HERO_ONAIR_TILE.BANDWIDTH} ${theme.bwPill}`}>
                       {t("radio_info.bands.units.mhz", {
                         value: c.bandwidth_mhz,
                       })}
@@ -474,7 +506,7 @@ export function LiveBandHero({
                     <div className={HERO_ONAIR_TILE.TOP}>
                       <span
                         aria-hidden="true"
-                        className={`${HERO_ONAIR_TILE.DISC} ${carrierDiscTone(c.technology)}`}
+                        className={`${HERO_ONAIR_TILE.DISC} ${theme.disc}`}
                       >
                         <MaterialSymbol
                           name={CARRIER_DISC_GLYPH[c.technology]}
@@ -608,12 +640,16 @@ export function LiveBandHero({
         </div>
 
         {/* --- Lock posture rail --------------------------------------------- */}
-        <div className={HERO_RAIL_PANEL}>
+        <div className={`${HERO_RAIL_PANEL} relative overflow-hidden border border-[#3B82F6]/30 bg-[#0D131F]/80`}>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED] via-[#3B82F6] to-[#06B6D4]"
+          />
           <div className="flex items-center gap-3">
             {isLoading ? (
               <Skeleton className={SKELETON_SHAPE.HERO_DISC} />
             ) : (
-              <span className={HERO_RAIL_DISC} aria-hidden="true">
+              <span className={`${HERO_RAIL_DISC} border border-[#3B82F6]/45 bg-[#3B82F6]/20 text-[#93C5FD] shadow-[0_0_14px_rgba(59,130,246,0.32)]`} aria-hidden="true">
                 {/* One glyph per posture, no sharing. See `overallPosture` for
                     why this stopped being a hard-coded mark. */}
                 <MaterialSymbol

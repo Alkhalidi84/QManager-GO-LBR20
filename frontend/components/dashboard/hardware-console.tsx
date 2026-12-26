@@ -22,10 +22,8 @@ export function HardwareConsole({
   const { currentIface } = useBandwidth();
   const rxBps = currentIface?.current_rx_bps ?? 0;
   const txBps = currentIface?.current_tx_bps ?? 0;
-  const rxActive = reachable && rxBps >= 2048;
-  const txActive = reachable && txBps >= 2048;
-  const rxDurSec = rxBps > 0 ? Math.max(0.65, Math.min(2.4, 2.4 - Math.log10(Math.max(rxBps / 1000, 1)) * 0.45)) : 2.0;
-  const txDurSec = txBps > 0 ? Math.max(0.75, Math.min(2.6, 2.6 - Math.log10(Math.max(txBps / 1000, 1)) * 0.45)) : 2.2;
+  const rxActive = reachable && rxBps >= 1024;
+  const txActive = reachable && txBps >= 1024;
   const network = data?.network ?? null;
   const device = data?.device ?? null;
   const connectivity = data?.connectivity ?? null;
@@ -126,20 +124,24 @@ export function HardwareConsole({
               alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
               className="h-full w-full object-contain object-center select-none"
             />
-            {/* Dual-lane pixel-exact PCB traffic glow: Upper bundle = TX (Upload, L->R), Lower bundle = RX (Download, R->L) */}
-            {txActive && (
-              <div
-                aria-hidden="true"
-                className="qm-pcb-mask-upper qm-pcb-laser-tx pointer-events-none absolute inset-0 mix-blend-screen"
-                style={{ "--qm-pulse-dur": `${txDurSec.toFixed(2)}s` } as React.CSSProperties}
-              />
-            )}
-            {rxActive && (
-              <div
-                aria-hidden="true"
-                className="qm-pcb-mask-lower qm-pcb-laser-rx pointer-events-none absolute inset-0 mix-blend-screen"
-                style={{ "--qm-pulse-dur": `${rxDurSec.toFixed(2)}s` } as React.CSSProperties}
-              />
+            {/* Dual-lane pixel-exact PCB traffic glow: continuous silky sweep without abrupt stop/reset */}
+            {reachable && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "qm-pcb-mask-upper qm-pcb-laser-tx pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-700 ease-in-out",
+                    txActive ? "opacity-100" : "opacity-55",
+                  )}
+                />
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "qm-pcb-mask-lower qm-pcb-laser-rx pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-700 ease-in-out",
+                    rxActive ? "opacity-100" : "opacity-55",
+                  )}
+                />
+              </>
             )}
           </div>
           {/* Subtle obsidian edge vignette for seamless framing */}

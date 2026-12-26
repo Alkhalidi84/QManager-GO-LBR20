@@ -725,7 +725,27 @@ func copyFile(src, dst string) error {
 // UploadAndInstall handles POST /cgi-bin/quecmanager/system/update_upload.sh
 // Accepts a direct .ipk file or a .zip / .tar.gz archive containing an .ipk package,
 // verifies its magic header, and installs it cleanly via opkg without rebooting the router.
+const (
+	uploadUpdateStatusFile = "/tmp/qmanager_update_upload.status"
+	uploadUpdateLogFile    = "/tmp/qmanager_update_upload.log"
+	uploadUpdateScriptFile = "/tmp/qmanager_do_update.sh"
+)
+
 func (h *UpdateHandler) UploadAndInstall(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		statusBytes, _ := os.ReadFile(uploadUpdateStatusFile)
+		logBytes, _ := os.ReadFile(uploadUpdateLogFile)
+		status := strings.TrimSpace(string(statusBytes))
+		if status == "" {
+			status = "idle"
+		}
+		JSON(w, http.StatusOK, map[string]interface{}{
+			"success": true,
+			"status":  status,
+			"log":     strings.TrimSpace(string(logBytes)),
+		})
+		return
+	}
 	if r.Method != http.MethodPost {
 		Error(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
@@ -810,14 +830,39 @@ func (h *UpdateHandler) UploadAndInstall(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Detached background installer: lets HTTP 200 finish cleanly before opkg upgrades and restarts qmanager
-	installScript := fmt.Sprintf(
-		"nohup sh -c 'sleep 1; opkg install --force-reinstall --force-space %q > /tmp/qmanager_update_upload.log 2>&1; rm -rf %q; /etc/init.d/qmanager restart' >/dev/null 2>&1 &",
-		ipkPath,
-		uploadDir,
-	)
-	if err := exec.Command("/bin/sh", "-c", installScript).Start(); err != nil {
+	// Write a standalone POSIX shell script (no nohup dependency on BusyBox) and run in a detached session
+	_ = os.WriteFile(uploadUpdateStatusFile, []byte("queued"), 0644)
+	_ = os.Remove(uploadUpdateLogFile)
+	scriptBody := fmt.Sprintf(`#!/bin/sh
+sleep 2
+echo "installing" > %q
+opkg install --force-reinstall --force-overwrite --force-space %q > %q 2>&1
+RC=$?
+rm -rf %q
+if [ "$RC" -eq 0 ]; then
+  echo "restarting" > %q
+  /etc/init.d/qmanager restart >> %q 2>&1
+  echo "done" > %q
+else
+  echo "failed:$RC" > %q
+fi
+rm -f %q
+`, uploadUpdateStatusFile, ipkPath, uploadUpdateLogFile, uploadDir, uploadUpdateStatusFile, uploadUpdateLogFile, uploadUpdateStatusFile, uploadUpdateStatusFile, uploadUpdateScriptFile)
+
+	if err := os.WriteFile(uploadUpdateScriptFile, []byte(scriptBody), 0755); err != nil {
 		_ = os.RemoveAll(uploadDir)
+		Error(w, http.StatusInternalServerError, "Failed to write installer script: "+err.Error())
+		return
+	}
+
+	cmd := exec.Command("/bin/sh", uploadUpdateScriptFile)
+	cmd.Stdin = nil
+	cmd.Stdout = nil
+	cmd.Stderr = nil
+	detachProcess(cmd)
+	if err := cmd.Start(); err != nil {
+		_ = os.RemoveAll(uploadDir)
+		_ = os.Remove(uploadUpdateScriptFile)
 		Error(w, http.StatusInternalServerError, "Failed to start opkg installer: "+err.Error())
 		return
 	}
