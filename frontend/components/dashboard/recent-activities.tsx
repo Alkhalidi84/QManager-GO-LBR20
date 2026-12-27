@@ -402,9 +402,9 @@ const RecentActivitiesComponent = ({ modemStatus = null }: RecentActivitiesProps
     serviceStatus === "no_service" ||
     serviceStatus === "sim_error";
   const isCritical =
-    (modemTemp !== null && modemTemp >= 75) || worstIsError;
+    (modemTemp !== null && modemTemp >= 80) || worstIsError;
   const isWarning =
-    (modemTemp !== null && modemTemp >= 60) || unresolvedCount > 0;
+    (modemTemp !== null && modemTemp >= 70) || unresolvedCount > 0;
   const isSyncing = modemReachable && internetAvailable === false;
 
   const healthState: "healthy" | "syncing" | "warning" | "critical" | "offline" =
@@ -482,9 +482,26 @@ const RecentActivitiesComponent = ({ modemStatus = null }: RecentActivitiesProps
     </CardHeader>
   );
 
+  const healthReason = isOffline
+    ? "Modem unreachable or no cellular service"
+    : modemTemp !== null && modemTemp >= 80
+      ? `Critical modem temperature (${modemTemp}°C)`
+      : worstIsError
+        ? `${unresolvedCount} unresolved error event(s)`
+        : modemTemp !== null && modemTemp >= 70
+          ? `Elevated modem temperature (${modemTemp}°C)`
+          : unresolvedCount > 0
+            ? `${unresolvedCount} unresolved warning event(s)`
+            : isSyncing
+              ? "Modem online, verifying internet connectivity"
+              : modemTemp !== null
+                ? `All systems nominal (${modemTemp}°C)`
+                : "All systems nominal";
+
   const chip = (
     <Badge
       variant="muted"
+      title={healthReason}
       className={cn(
         "border px-3 py-1.5 font-semibold transition-colors",
         activeHealth.pillClass,

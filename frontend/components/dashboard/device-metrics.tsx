@@ -51,8 +51,8 @@ interface DeviceMetricsComponentProps {
 }
 
 // --- Warning thresholds ---
-const TEMP_WARN = 60; // °C
-const TEMP_DANGER = 75; // °C
+const TEMP_WARN = 70; // °C
+const TEMP_DANGER = 80; // °C
 const CPU_WARN = 70; // percentage
 const CPU_DANGER = 90; // percentage
 
@@ -164,6 +164,7 @@ function SmoothLatencySparkline({
 
   const stateRef = useRef<{
     seeded: boolean;
+    simTime: number;
     target: number;
     display: number;
     smoothLo: number;
@@ -172,18 +173,18 @@ function SmoothLatencySparkline({
     points: LatPoint[];
   }>({
     seeded: false,
+    simTime: LAT_WINDOW_MS,
     target: 1.5,
     display: 1.5,
     smoothLo: 0,
     smoothHi: 3,
-    lastSampleAt: 0,
+    lastSampleAt: LAT_WINDOW_MS,
     points: [],
   });
 
   // Sync latest poll target and seed initial history once
   useEffect(() => {
     const st = stateRef.current;
-    const now = performance.now();
 
     if (!st.seeded && (seedValues.length > 0 || liveLatency !== null)) {
       const base =
@@ -194,8 +195,9 @@ function SmoothLatencySparkline({
             : [seedValues[0] ?? 1.5, seedValues[0] ?? 1.5];
 
       const n = Math.max(base.length, 2);
+      const tNow = st.simTime;
       st.points = base.map((val, idx) => ({
-        t: now - ((n - 1 - idx) / (n - 1)) * LAT_WINDOW_MS,
+        t: tNow - ((n - 1 - idx) / (n - 1)) * LAT_WINDOW_MS,
         v: val,
       }));
       const latest = liveLatency ?? base[base.length - 1];
@@ -206,14 +208,14 @@ function SmoothLatencySparkline({
       const span = Math.max(maxV - minV, 0.5);
       st.smoothLo = Math.max(0, minV - span * 0.35);
       st.smoothHi = maxV + span * 0.35;
-      st.lastSampleAt = now;
+      st.lastSampleAt = tNow;
       st.seeded = true;
     } else if (liveLatency !== null) {
       st.target = liveLatency;
     }
   }, [liveLatency, seedValues]);
 
-  // Continuous 60 FPS horizontal scroll + exponential value & bounds smoothing
+  // Continuous 60 FPS horizontal scroll on clamped virtual clock (immune to tab-switch/scroll pauses)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -226,15 +228,18 @@ function SmoothLatencySparkline({
       prevTs = now;
 
       if (st.seeded && st.points.length > 0) {
+        st.simTime += dt * 1000;
+        const simNow = st.simTime;
+
         // Smoothly glide head toward latest target reading
         const ease = 1 - Math.exp(-dt * 4.8);
         st.display += (st.target - st.display) * ease;
 
         // Append periodic smoothed samples into rolling ring buffer
-        if (now - st.lastSampleAt >= LAT_SAMPLE_MS) {
-          st.points.push({ t: now, v: st.display });
-          st.lastSampleAt = now;
-          const cutoff = now - LAT_WINDOW_MS - 1500;
+        if (simNow - st.lastSampleAt >= LAT_SAMPLE_MS) {
+          st.points.push({ t: simNow, v: st.display });
+          st.lastSampleAt = simNow;
+          const cutoff = simNow - LAT_WINDOW_MS - 1500;
           while (st.points.length > 2 && st.points[0].t < cutoff) {
             st.points.shift();
           }
@@ -256,13 +261,13 @@ function SmoothLatencySparkline({
         st.smoothHi += (targetHi - st.smoothHi) * boundEase;
 
         const denom = Math.max(st.smoothHi - st.smoothLo, 0.2);
-        const padX = 4;
+        const padX = 0;
         const padRight = 10;
         const padTop = 9;
         const padBottom = 7;
         const innerW = LAT_VB_W - padX - padRight;
         const innerH = LAT_VB_H - padTop - padBottom;
-        const startT = now - LAT_WINDOW_MS;
+        const startT = simNow - LAT_WINDOW_MS;
 
         const projected: Array<{ x: number; y: number }> = [];
         for (let i = 0; i < st.points.length; i++) {
@@ -271,6 +276,10 @@ function SmoothLatencySparkline({
           const norm = Math.max(0, Math.min(1, (pt.v - st.smoothLo) / denom));
           const y = padTop + (1 - norm) * innerH;
           projected.push({ x, y });
+        }
+        // Guarantee full left-edge coverage with zero empty gap
+        if (projected.length > 0 && projected[0].x > padX) {
+          projected.unshift({ x: padX, y: projected[0].y });
         }
         // Live right-edge head point
         const headNorm = Math.max(

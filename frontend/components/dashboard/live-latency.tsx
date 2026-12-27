@@ -152,6 +152,7 @@ function SmoothDualTrafficChart({
 
   const stateRef = useRef<{
     seeded: boolean;
+    simTime: number;
     targetRx: number;
     targetTx: number;
     displayRx: number;
@@ -161,26 +162,27 @@ function SmoothDualTrafficChart({
     points: StreamPoint[];
   }>({
     seeded: false,
+    simTime: TR_WINDOW_MS,
     targetRx: 0,
     targetTx: 0,
     displayRx: 0,
     displayTx: 0,
     smoothMax: 120_000,
-    lastSampleAt: 0,
+    lastSampleAt: TR_WINDOW_MS,
     points: [],
   });
 
   // Update target speeds on every 2s poll & seed initial history once
   useEffect(() => {
     const st = stateRef.current;
-    const now = performance.now();
 
     if (!st.seeded) {
+      const tNow = st.simTime;
       if (realtimeSeed.length >= 2) {
         const recent = realtimeSeed.slice(-18);
         const n = recent.length;
         st.points = recent.map((pt, idx) => ({
-          t: now - ((n - 1 - idx) / (n - 1)) * TR_WINDOW_MS,
+          t: tNow - ((n - 1 - idx) / (n - 1)) * TR_WINDOW_MS,
           rx: Math.max(0, pt.rx_bps ?? 0),
           tx: Math.max(0, pt.tx_bps ?? 0),
         }));
@@ -188,7 +190,7 @@ function SmoothDualTrafficChart({
         st.points = [];
         for (let i = 16; i >= 0; i--) {
           st.points.push({
-            t: now - (i / 16) * TR_WINDOW_MS,
+            t: tNow - (i / 16) * TR_WINDOW_MS,
             rx: rxBps,
             tx: txBps,
           });
@@ -203,7 +205,7 @@ function SmoothDualTrafficChart({
         Math.max(rxBps, txBps),
       );
       st.smoothMax = Math.max(peak * 1.22, 100_000);
-      st.lastSampleAt = now;
+      st.lastSampleAt = tNow;
       st.seeded = true;
     } else {
       st.targetRx = rxBps;
@@ -211,7 +213,7 @@ function SmoothDualTrafficChart({
     }
   }, [rxBps, txBps, realtimeSeed]);
 
-  // Continuous 60 FPS scroll & smooth easing loop
+  // Continuous 60 FPS scroll on clamped virtual clock (immune to tab-switch/scroll pauses)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -224,15 +226,18 @@ function SmoothDualTrafficChart({
       prevTs = now;
 
       if (st.seeded && st.points.length > 0) {
+        st.simTime += dt * 1000;
+        const simNow = st.simTime;
+
         // Exponential smoothing for silky wave transitions between 2s polls
         const rateEase = 1 - Math.exp(-dt * 3.6);
         st.displayRx += (st.targetRx - st.displayRx) * rateEase;
         st.displayTx += (st.targetTx - st.displayTx) * rateEase;
 
-        if (now - st.lastSampleAt >= TR_SAMPLE_MS) {
-          st.points.push({ t: now, rx: st.displayRx, tx: st.displayTx });
-          st.lastSampleAt = now;
-          const cutoff = now - TR_WINDOW_MS - 1800;
+        if (simNow - st.lastSampleAt >= TR_SAMPLE_MS) {
+          st.points.push({ t: simNow, rx: st.displayRx, tx: st.displayTx });
+          st.lastSampleAt = simNow;
+          const cutoff = simNow - TR_WINDOW_MS - 1800;
           while (st.points.length > 2 && st.points[0].t < cutoff) {
             st.points.shift();
           }
@@ -249,13 +254,13 @@ function SmoothDualTrafficChart({
         const maxEase = 1 - Math.exp(-dt * 2.4);
         st.smoothMax += (targetMax - st.smoothMax) * maxEase;
 
-        const padX = 4;
+        const padX = 0;
         const padRight = 12;
         const padTop = 14;
         const padBottom = 10;
         const innerW = TR_VB_W - padX - padRight;
         const innerH = TR_VB_H - padTop - padBottom;
-        const startT = now - TR_WINDOW_MS;
+        const startT = simNow - TR_WINDOW_MS;
         const denom = Math.max(st.smoothMax, 1);
 
         const dlPts: Array<{ x: number; y: number }> = [];
@@ -270,6 +275,14 @@ function SmoothDualTrafficChart({
             padTop + (1 - Math.min(1, Math.max(0, p.tx / denom))) * innerH;
           dlPts.push({ x, y: dlY });
           ulPts.push({ x, y: ulY });
+        }
+
+        // Guarantee full left-edge coverage with zero empty gap
+        if (dlPts.length > 0 && dlPts[0].x > padX) {
+          dlPts.unshift({ x: padX, y: dlPts[0].y });
+        }
+        if (ulPts.length > 0 && ulPts[0].x > padX) {
+          ulPts.unshift({ x: padX, y: ulPts[0].y });
         }
 
         // Live head pinned to right edge
@@ -325,7 +338,7 @@ function SmoothDualTrafficChart({
 
     const rect = el.getBoundingClientRect();
     const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const targetT = performance.now() - (1 - frac) * TR_WINDOW_MS;
+    const targetT = st.simTime - (1 - frac) * TR_WINDOW_MS;
 
     let closest = st.points[st.points.length - 1];
     let bestDiff = Math.abs(closest.t - targetT);
