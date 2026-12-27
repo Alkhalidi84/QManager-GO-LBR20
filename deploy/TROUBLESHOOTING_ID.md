@@ -282,4 +282,4 @@ rm -rf /usrdata/qmanager/console \
 2. Tunggu hingga 26 probe diagnostik selesai diuji.
 3. Klik tombol **Download Support Bundle** untuk mengunduh arsip `qmanager-support-bundle-*.tar.gz`.
 4. Unggah file diagnostik tersebut saat membuat issue di GitHub:
-   👉 **[https://github.com/latifangren/QManager-GO/issues](https://github.com/latifangren/QManager-GO/issues)**
+   👉 **[https://github.com/Alkhalidi84/QManager-GO/issues](https://github.com/Alkhalidi84/QManager-GO/issues)**

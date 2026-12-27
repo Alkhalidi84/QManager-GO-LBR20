@@ -130,11 +130,6 @@ func getCurrentWANMTU() (int, error) {
 			}
 		}
 	}
-	if data, err := os.ReadFile("/sys/class/net/rmnet_ipa0/mtu"); err == nil {
-		if val, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && val > 0 {
-			return val, nil
-		}
-	}
 
 	// Look at /sys/class/net/rmnet_data*/mtu
 	files, err := filepath.Glob("/sys/class/net/rmnet_data*/mtu")

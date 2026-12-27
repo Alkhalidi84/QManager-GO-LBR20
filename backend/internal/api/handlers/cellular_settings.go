@@ -18,8 +18,14 @@ type CellularSettings struct {
 	ModePref       string `json:"mode_pref"`
 	Nr5gMode       int    `json:"nr5g_mode"`
 	RoamPref       int    `json:"roam_pref"`
-	SimDetect      int    `json:"sim_detect"`
-	SimDetectLevel int    `json:"sim_detect_level"`
+	SimDetect         int    `json:"sim_detect"`
+	SimDetectLevel    int    `json:"sim_detect_level"`
+	ServiceDomain     *int   `json:"service_domain,omitempty"`
+	CDRXEnable        *int   `json:"cdrx_enable,omitempty"`
+	ThermalLimitRates *int   `json:"thermal_limit_rates,omitempty"`
+	ThermalThresholds string `json:"thermal_thresholds,omitempty"`
+	ModemTxBytes      uint64 `json:"modem_tx_bytes,omitempty"`
+	ModemRxBytes      uint64 `json:"modem_rx_bytes,omitempty"`
 }
 
 // LteAmbrEntry represents an LTE AMBR record.
@@ -270,6 +276,79 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 		}
 	}
 
+	// Query EG18-EA advanced radio tuning & hardware data counters (best-effort, non-fatal)
+	if sdResp, sdErr := h.engine.Exec(`AT+QCFG="servicedomain"`); sdErr == nil && sdResp != nil {
+		for _, l := range strings.Split(sdResp.Raw, "\n") {
+			l = strings.TrimSpace(l)
+			if strings.HasPrefix(l, `+QCFG: "servicedomain"`) {
+				if p := strings.Split(l, ","); len(p) >= 2 {
+					if v, err := strconv.Atoi(strings.TrimSpace(p[1])); err == nil {
+						settings.ServiceDomain = &v
+					}
+				}
+			}
+		}
+	}
+	if cdResp, cdErr := h.engine.Exec(`AT+QCFG="cdrx_enable"`); cdErr == nil && cdResp != nil {
+		for _, l := range strings.Split(cdResp.Raw, "\n") {
+			l = strings.TrimSpace(l)
+			if strings.HasPrefix(l, `+QCFG: "cdrx_enable"`) {
+				if p := strings.Split(l, ","); len(p) >= 2 {
+					if v, err := strconv.Atoi(strings.TrimSpace(p[1])); err == nil {
+						settings.CDRXEnable = &v
+					}
+				}
+			}
+		}
+	}
+	if thResp, thErr := h.engine.Exec(`AT+QCFG="thermal/limit_rates"`); thErr == nil && thResp != nil {
+		for _, l := range strings.Split(thResp.Raw, "\n") {
+			l = strings.TrimSpace(l)
+			if strings.HasPrefix(l, `+QCFG: "thermal/limit_rates"`) {
+				if p := strings.Split(l, ","); len(p) >= 2 {
+					if v, err := strconv.Atoi(strings.TrimSpace(p[1])); err == nil {
+						settings.ThermalLimitRates = &v
+					}
+				}
+			}
+		}
+	}
+	if tmResp, tmErr := h.engine.Exec(`AT+QCFG="thermal/modem"`); tmErr == nil && tmResp != nil {
+		var levels []string
+		for _, l := range strings.Split(tmResp.Raw, "\n") {
+			l = strings.TrimSpace(l)
+			if strings.HasPrefix(l, `+QCFG: "thermal/modem"`) {
+				if p := strings.Split(l, ","); len(p) >= 4 {
+					lvl := strings.TrimSpace(p[1])
+					trig, err1 := strconv.Atoi(strings.TrimSpace(p[2]))
+					clr, err2 := strconv.Atoi(strings.TrimSpace(p[3]))
+					if err1 == nil && err2 == nil {
+						levels = append(levels, fmt.Sprintf("L%s: %dC (clear %dC)", lvl, trig/1000, clr/1000))
+					}
+				}
+			}
+		}
+		if len(levels) > 0 {
+			settings.ThermalThresholds = strings.Join(levels, " | ")
+		}
+	}
+	if gdResp, gdErr := h.engine.Exec("AT+QGDCNT?"); gdErr == nil && gdResp != nil {
+		for _, l := range strings.Split(gdResp.Raw, "\n") {
+			l = strings.TrimSpace(l)
+			if strings.HasPrefix(l, "+QGDCNT:") {
+				body := strings.TrimSpace(strings.TrimPrefix(l, "+QGDCNT:"))
+				if p := strings.Split(body, ","); len(p) >= 2 {
+					if tx, err := strconv.ParseUint(strings.TrimSpace(p[0]), 10, 64); err == nil {
+						settings.ModemTxBytes = tx
+					}
+					if rx, err := strconv.ParseUint(strings.TrimSpace(p[1]), 10, 64); err == nil {
+						settings.ModemRxBytes = rx
+					}
+				}
+			}
+		}
+	}
+
 	var dualSlot *[]DualSlotEntry
 	dualResp, dualErr := h.engine.Exec(`AT+QSIMCFG="dual_slot_status"`)
 	if dualErr == nil && dualResp != nil {
@@ -365,8 +444,11 @@ type CellularSettingsApplyReq struct {
 	ModePref       *string `json:"mode_pref"`
 	Nr5gMode       *int    `json:"nr5g_mode"`
 	RoamPref       *int    `json:"roam_pref"`
-	SimDetect      *int    `json:"sim_detect"`
-	SimDetectLevel *int    `json:"sim_detect_level"`
+	SimDetect         *int    `json:"sim_detect"`
+	SimDetectLevel    *int    `json:"sim_detect_level"`
+	ServiceDomain     *int    `json:"service_domain"`
+	CDRXEnable        *int    `json:"cdrx_enable"`
+	ThermalLimitRates *int    `json:"thermal_limit_rates"`
 }
 
 // ApplySettings handles POST /api/v1/cellular/settings and POST /cgi-bin/quecmanager/cellular/settings.sh
@@ -460,6 +542,39 @@ func (h *CellularSettingsHandler) ApplySettings(w http.ResponseWriter, r *http.R
 			failedFields = append(failedFields, "sim_detect")
 		} else {
 			appliedFields = append(appliedFields, "sim_detect")
+		}
+	}
+
+	if req.ServiceDomain != nil {
+		sd := *req.ServiceDomain
+		if sd < 0 || sd > 2 {
+			failedFields = append(failedFields, "service_domain")
+		} else if _, err := h.engine.Exec(fmt.Sprintf(`AT+QCFG="servicedomain",%d,1`, sd)); err != nil {
+			failedFields = append(failedFields, "service_domain")
+		} else {
+			appliedFields = append(appliedFields, "service_domain")
+		}
+	}
+
+	if req.CDRXEnable != nil {
+		cdrx := *req.CDRXEnable
+		if cdrx < 0 || cdrx > 1 {
+			failedFields = append(failedFields, "cdrx_enable")
+		} else if _, err := h.engine.Exec(fmt.Sprintf(`AT+QCFG="cdrx_enable",%d`, cdrx)); err != nil {
+			failedFields = append(failedFields, "cdrx_enable")
+		} else {
+			appliedFields = append(appliedFields, "cdrx_enable")
+		}
+	}
+
+	if req.ThermalLimitRates != nil {
+		th := *req.ThermalLimitRates
+		if th < 0 || th > 1 {
+			failedFields = append(failedFields, "thermal_limit_rates")
+		} else if _, err := h.engine.Exec(fmt.Sprintf(`AT+QCFG="thermal/limit_rates",%d`, th)); err != nil {
+			failedFields = append(failedFields, "thermal_limit_rates")
+		} else {
+			appliedFields = append(appliedFields, "thermal_limit_rates")
 		}
 	}
 

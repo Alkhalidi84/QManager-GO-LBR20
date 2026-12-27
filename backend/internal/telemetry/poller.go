@@ -1075,13 +1075,15 @@ func (p *Poller) poll() {
 			status.SignalPerAntenna.NrRSRP = nr
 		}
 	}
-	if res, err := p.engine.ExecLow(ctx, `AT+QRSRQ`); err == nil {
-		lte, nr := atengine.ParseAntennaSignals(res.Raw, "QRSRQ")
-		if len(lte) > 0 {
-			status.SignalPerAntenna.LteRSRQ = lte
-		}
-		if len(nr) > 0 {
-			status.SignalPerAntenna.NrRSRQ = nr
+	if !strings.Contains(strings.ToUpper(status.Device.Model+" "+status.Device.Firmware), "EG18") {
+		if res, err := p.engine.ExecLow(ctx, `AT+QRSRQ`); err == nil {
+			lte, nr := atengine.ParseAntennaSignals(res.Raw, "QRSRQ")
+			if len(lte) > 0 {
+				status.SignalPerAntenna.LteRSRQ = lte
+			}
+			if len(nr) > 0 {
+				status.SignalPerAntenna.NrRSRQ = nr
+			}
 		}
 	}
 	if res, err := p.engine.ExecLow(ctx, `AT+QSINR`); err == nil {

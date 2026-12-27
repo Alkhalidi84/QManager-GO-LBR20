@@ -507,12 +507,12 @@ function cmdPublish(args: string[]): void {
   }
 
   const extraContributors = (flagValue(args, "contributors") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const assetUrl = `https://github.com/dr-dolomite/QManager-RM520N/releases/download/${RELEASE_TAG}/qmanager-lang-${built.code}-${built.version}.tar.gz`;
+  const assetUrl = `https://github.com/Alkhalidi84/QManager-GO-LBR20/releases/download/${RELEASE_TAG}/qmanager-lang-${built.code}-${built.version}.tar.gz`;
 
   // Patch the manifest (idempotent by code).
   const manifest = existsSync(MANIFEST_PATH)
     ? (JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as { manifest_version: number; app_repo?: string; packs: Record<string, unknown>[] })
-    : { manifest_version: 1, app_repo: "https://github.com/dr-dolomite/QManager-RM520N", packs: [] };
+    : { manifest_version: 1, app_repo: "https://github.com/Alkhalidi84/QManager-GO-LBR20", packs: [] };
 
   const packStub = JSON.parse(readFileSync(join(localeDir(built.code), "_pack.json"), "utf8")) as Record<string, unknown>;
   const contributors = Array.from(new Set([...(Array.isArray(packStub.contributors) ? (packStub.contributors as string[]) : []), ...extraContributors]));

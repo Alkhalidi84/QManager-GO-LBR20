@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import QManagerMark from "@/public/qmanager-mark.svg";
+import packageJson from "@/package.json";
 
 import { NavSection, type NavItem } from "@/components/nav-section";
 import { NavUser } from "@/components/nav-user";
@@ -228,7 +229,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
         <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
           <div className="flex items-center justify-center rounded-md border border-[#7C3AED]/40 bg-[#151226]/85 px-2.5 py-1 text-[11px] font-medium text-[#C4B5FD]">
-            v1.2.1 · Cyber-Obsidian
+            v{packageJson.version} · Cyber-Obsidian
           </div>
         </div>
       </SidebarHeader>

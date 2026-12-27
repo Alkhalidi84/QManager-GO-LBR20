@@ -3,6 +3,7 @@ package router
 import (
 	"embed"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -62,7 +63,17 @@ func NewRouter(s AppServices) http.Handler {
 	// Middlewares
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
-	r.Use(middleware.Logger)
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			ww := middleware.NewWrapResponseWriter(w, req.ProtoMajor)
+			start := time.Now()
+			next.ServeHTTP(ww, req)
+			status := ww.Status()
+			if status >= 400 || (req.Method != http.MethodGet && req.Method != http.MethodHead && req.Method != http.MethodOptions) {
+				log.Printf("%s %s %d %s", req.Method, req.URL.Path, status, time.Since(start).Round(time.Millisecond))
+			}
+		})
+	})
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(60 * time.Second))
 
@@ -166,6 +177,7 @@ func NewRouter(s AppServices) http.Handler {
 			prot.Post("/at/send", cellH.SendCommand)
 			prot.Get("/cellular/bands", cellH.GetBands)
 			prot.Post("/cellular/bands/lock", cellH.LockBands)
+		prot.Post("/cellular/bands/priority", cellH.SetBandPriority)
 			prot.Get("/cellular/bands/failover/status", bandFailoverH.Status)
 			prot.Post("/cellular/bands/failover/toggle", bandFailoverH.Toggle)
 			prot.Post("/cellular/tower/lock", cellH.LockTower)
@@ -237,6 +249,7 @@ func NewRouter(s AppServices) http.Handler {
 			prot.Post("/network/passthrough", ipptH.Apply)
 			prot.Get("/network/mtu", mtuH.GetMTU)
 			prot.Post("/network/mtu", mtuH.SetMTU)
+		prot.Post("/network/wwan/reconnect", netH.ReconnectWWAN)
 			prot.Get("/network/traffic-engine", videoOptH.HandleGet)
 			prot.Post("/network/traffic-engine", videoOptH.HandlePost)
 			prot.Get("/network/video-optimizer", videoOptH.HandleGet)

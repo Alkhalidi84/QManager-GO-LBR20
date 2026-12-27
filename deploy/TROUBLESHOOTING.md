@@ -240,4 +240,4 @@ rm -rf /usrdata/qmanager/console \
 2. Wait for all 26 subsystem probes to pass.
 3. Click **Download Support Bundle** to obtain `qmanager-support-bundle-*.tar.gz`.
 4. Attach the bundle to an issue on GitHub:
-   👉 **[https://github.com/latifangren/QManager-GO/issues](https://github.com/latifangren/QManager-GO/issues)**
+   👉 **[https://github.com/Alkhalidi84/QManager-GO/issues](https://github.com/Alkhalidi84/QManager-GO/issues)**

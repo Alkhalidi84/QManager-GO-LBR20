@@ -628,12 +628,28 @@ func (h *LogsHandler) readCachedSubsys() (*ModemSubsysData, bool) {
 		return nil, false
 	}
 
-	totalMB := float64(cached.System.MemTotalKB) / 1024.0
-	freeMB := float64(cached.System.MemFreeKB) / 1024.0
-	availMB := float64(cached.System.MemAvailKB) / 1024.0
+	sysMetrics := cached.System
+	if sysMetrics.MemTotalKB == 0 {
+		live := platform.GetSystemMetrics()
+		sysMetrics.MemTotalKB = live.MemTotalKB
+		sysMetrics.MemFreeKB = live.MemFreeKB
+		sysMetrics.MemAvailKB = live.MemAvailKB
+		if sysMetrics.CpuTempC == 0 {
+			sysMetrics.CpuTempC = live.CpuTempC
+		}
+		if sysMetrics.UptimeSeconds == 0 {
+			sysMetrics.UptimeSeconds = live.UptimeSeconds
+		}
+	}
+	totalMB := float64(sysMetrics.MemTotalKB) / 1024.0
+	freeMB := float64(sysMetrics.MemFreeKB) / 1024.0
+	availMB := float64(sysMetrics.MemAvailKB) / 1024.0
 	crashes := cached.Crashes
 
-	storage := platform.GetStorageStats("/usrdata")
+	storage := platform.GetStorageStats("/overlay")
+	if storage == nil {
+		storage = platform.GetStorageStats("/usrdata")
+	}
 	if storage == nil {
 		storage = platform.GetStorageStats("/")
 	}
@@ -647,13 +663,13 @@ func (h *LogsHandler) readCachedSubsys() (*ModemSubsysData, bool) {
 		LastCrashTimestamp: nil,
 		LastCrashAt:        nil,
 		TotalLoggedCrashes: crashes,
-		UptimeSecs:         int64(cached.System.UptimeSeconds),
-		UptimeSeconds:      cached.System.UptimeSeconds,
+		UptimeSecs:         int64(sysMetrics.UptimeSeconds),
+		UptimeSeconds:      sysMetrics.UptimeSeconds,
 		CPU: CPUStats{
-			UsagePercent: cached.System.CPUUsage,
+			UsagePercent: sysMetrics.CPUUsage,
 			Cores:        runtime.NumCPU(),
-			ModelName:    "ARM Cortex-A7 (SDX55)",
-			TemperatureC: cached.System.CpuTempC,
+			ModelName:    detectCPUModelName(),
+			TemperatureC: sysMetrics.CpuTempC,
 		},
 		Memory: MemoryStats{
 			TotalMB:     totalMB,
@@ -676,7 +692,10 @@ func (h *LogsHandler) queryLiveSubsys() *ModemSubsysData {
 
 	crashes := h.countCrashes()
 
-	storage := platform.GetStorageStats("/usrdata")
+	storage := platform.GetStorageStats("/overlay")
+	if storage == nil {
+		storage = platform.GetStorageStats("/usrdata")
+	}
 	if storage == nil {
 		storage = platform.GetStorageStats("/")
 	}
@@ -695,7 +714,7 @@ func (h *LogsHandler) queryLiveSubsys() *ModemSubsysData {
 		CPU: CPUStats{
 			UsagePercent: metrics.CPUUsage,
 			Cores:        runtime.NumCPU(),
-			ModelName:    "ARM Cortex-A7 (SDX55)",
+			ModelName:    detectCPUModelName(),
 			TemperatureC: metrics.CpuTempC,
 		},
 		Memory: MemoryStats{
@@ -706,7 +725,7 @@ func (h *LogsHandler) queryLiveSubsys() *ModemSubsysData {
 		},
 		Storage:         storage,
 		SubsysName:      "modem",
-		FirmwareVersion: "SDX55",
+		FirmwareVersion: "EG18-EA",
 	}
 }
 
@@ -722,4 +741,14 @@ func (h *LogsHandler) countCrashes() int {
 		}
 	}
 	return count
+}
+
+func detectCPUModelName() string {
+	if raw, err := os.ReadFile("/proc/device-tree/model"); err == nil {
+		model := strings.TrimSpace(strings.TrimRight(string(raw), "\x00"))
+		if model != "" {
+			return model
+		}
+	}
+	return "Qualcomm IPQ4019 (ARM Cortex-A7)"
 }

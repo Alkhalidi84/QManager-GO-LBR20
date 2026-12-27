@@ -252,7 +252,7 @@ Yes. Leave the rest as empty strings (`""`), open the PR, and note it's partial.
 Re-read [section 6](#6-things-that-look-like-code--dont-translate-them). The usual causes: a translated placeholder name, a dropped `</strong>`, or a renamed `_one`/`_other` key. Copy the English value's machine parts through verbatim.
 
 **Where do I ask for help?**
-Open a [GitHub Issue](https://github.com/dr-dolomite/QManager-RM520N/issues) or ask right in your pull request — maintainers and other translators are happy to help.
+Open a [GitHub Issue](https://github.com/Alkhalidi84/QManager-GO-LBR20/issues) or ask right in your pull request — maintainers and other translators are happy to help.
 
 ---
 

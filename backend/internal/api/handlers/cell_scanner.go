@@ -76,7 +76,7 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 		// Try QSCAN modes in order: 3,1 (5G+LTE), 2,1 (LTE-only EG18/4G), 1,1, 1, 2
 		var res *atengine.Result
 		var err error
-		for _, cmd := range []string{`AT+QSCAN=3,1`, `AT+QSCAN=2,1`, `AT+QSCAN=1,1`, `AT+QSCAN=1`, `AT+QSCAN=2`} {
+		for _, cmd := range []string{`AT+QSCAN=2,1`, `AT+QSCAN=3,1`} {
 			res, err = h.engine.ExecContextWithPriority(ctx, cmd, atengine.PriorityHigh)
 			if err == nil && res != nil && strings.Contains(res.Raw, "+QSCAN:") {
 				break

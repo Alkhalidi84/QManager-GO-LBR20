@@ -34,6 +34,46 @@ type NetworkHandler struct {
 	autoStart  bool
 	configPath string
 	runner     CommandRunner
+	useNFT     bool
+}
+
+func detectTTLInterface() string {
+	for _, candidate := range []string{"wwan0", "rmnet_data0", "rmnet_mhi0"} {
+		if _, err := os.Stat("/sys/class/net/" + candidate); err == nil {
+			return candidate
+		}
+	}
+	return "wwan0"
+}
+
+func applyNFTTTL(ttl, hl int) error {
+	_ = exec.Command("nft", "delete", "table", "inet", "qmanager_ttl").Run()
+	if ttl <= 0 && hl <= 0 {
+		return nil
+	}
+	iface := detectTTLInterface()
+	var rules strings.Builder
+	rules.WriteString("table inet qmanager_ttl {
+")
+	rules.WriteString("	chain postrouting {
+")
+	rules.WriteString("		type filter hook postrouting priority mangle; policy accept;
+")
+	if ttl > 0 {
+		rules.WriteString(fmt.Sprintf("		oifname "%s" ip ttl set %d
+", iface, ttl))
+	}
+	if hl > 0 {
+		rules.WriteString(fmt.Sprintf("		oifname "%s" ip6 hoplimit set %d
+", iface, hl))
+	}
+	rules.WriteString("	}
+")
+	rules.WriteString("}
+")
+	cmd := exec.Command("nft", "-f", "-")
+	cmd.Stdin = strings.NewReader(rules.String())
+	return cmd.Run()
 }
 
 // NewNetworkHandler creates a NetworkHandler.
@@ -41,8 +81,16 @@ func NewNetworkHandler(prober *telemetry.PingProber, runner ...CommandRunner) *N
 	var r CommandRunner = func(name string, arg ...string) error {
 		return exec.Command(name, arg...).Run()
 	}
+	customRunner := false
 	if len(runner) > 0 && runner[0] != nil {
 		r = runner[0]
+		customRunner = true
+	}
+	useNFT := false
+	if !customRunner {
+		if _, err := exec.LookPath("nft"); err == nil {
+			useNFT = true
+		}
 	}
 	h := &NetworkHandler{
 		prober:     prober,
@@ -51,6 +99,7 @@ func NewNetworkHandler(prober *telemetry.PingProber, runner ...CommandRunner) *N
 		autoStart:  false,
 		configPath: defaultTTLConfigPath,
 		runner:     r,
+		useNFT:     useNFT,
 	}
 	h.loadConfigAndApplyLocked()
 	return h
@@ -72,7 +121,13 @@ func (h *NetworkHandler) loadConfigAndApplyLocked() {
 	h.hl = cfg.HL
 	h.autoStart = cfg.AutoStart
 
-	// If TTL > 0 or HL > 0, re-apply the iptables mangle rules automatically.
+	// If TTL > 0 or HL > 0, re-apply nftables (ImmortalWrt/OpenWrt) or iptables mangle rules automatically.
+	if h.useNFT {
+		if h.ttl > 0 || h.hl > 0 {
+			_ = applyNFTTTL(h.ttl, h.hl)
+		}
+		return
+	}
 	if h.ttl > 0 {
 		_ = h.runner("iptables", "-t", "mangle", "-A", "POSTROUTING", "-o", "rmnet+", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", h.ttl))
 	}
@@ -123,6 +178,7 @@ func (h *NetworkHandler) SetCommandRunner(runner CommandRunner) {
 	defer h.mu.Unlock()
 	if runner != nil {
 		h.runner = runner
+		h.useNFT = false
 	}
 }
 
@@ -169,48 +225,74 @@ func (h *NetworkHandler) SetTTL(w http.ResponseWriter, r *http.Request) {
 	prevHL := h.hl
 	h.mu.Unlock()
 
-	// Delete previous iptables rules if previously set
-	if prevTTL > 0 {
-		_ = h.runner("iptables", "-t", "mangle", "-D", "POSTROUTING", "-o", "rmnet+", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", prevTTL))
-		_ = h.runner("iptables", "-t", "mangle", "-D", "POSTROUTING", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", prevTTL))
-	}
-	if prevHL > 0 {
-		_ = h.runner("ip6tables", "-t", "mangle", "-D", "POSTROUTING", "-o", "rmnet+", "-j", "HL", "--hl-set", fmt.Sprintf("%d", prevHL))
-		_ = h.runner("ip6tables", "-t", "mangle", "-D", "POSTROUTING", "-j", "HL", "--hl-set", fmt.Sprintf("%d", prevHL))
-	}
-
-	if req.TTL == 0 && req.HL == 0 {
-		h.mu.Lock()
-		h.ttl = 0
-		h.hl = 0
-		h.autoStart = false
-		_ = h.saveConfigLocked()
-		h.mu.Unlock()
-
-		JSON(w, http.StatusOK, map[string]interface{}{
-			"success":    true,
-			"ttl":        0,
-			"hl":         0,
-			"is_enabled": false,
-			"autostart":  false,
-			"message":    "TTL rules disabled",
-		})
-		return
-	}
-
 	hl := req.HL
-	if hl <= 0 {
+	if req.TTL > 0 && hl <= 0 {
 		hl = req.TTL
 	}
 
-	// Apply iptables TTL mangle rule (IPv4)
-	if err := h.runner("iptables", "-t", "mangle", "-A", "POSTROUTING", "-o", "rmnet+", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", req.TTL)); err != nil {
-		Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed to set TTL via iptables: %v", err))
-		return
-	}
+	if h.useNFT {
+		if req.TTL == 0 && req.HL == 0 {
+			_ = applyNFTTTL(0, 0)
+			h.mu.Lock()
+			h.ttl = 0
+			h.hl = 0
+			h.autoStart = false
+			_ = h.saveConfigLocked()
+			h.mu.Unlock()
 
-	// Apply ip6tables HL mangle rule (IPv6)
-	_ = h.runner("ip6tables", "-t", "mangle", "-A", "POSTROUTING", "-o", "rmnet+", "-j", "HL", "--hl-set", fmt.Sprintf("%d", hl))
+			JSON(w, http.StatusOK, map[string]interface{}{
+				"success":    true,
+				"ttl":        0,
+				"hl":         0,
+				"is_enabled": false,
+				"autostart":  false,
+				"message":    "TTL rules disabled (nftables)",
+			})
+			return
+		}
+		if err := applyNFTTTL(req.TTL, hl); err != nil {
+			Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed to set TTL via nftables: %v", err))
+			return
+		}
+	} else {
+		// Delete previous iptables rules if previously set
+		if prevTTL > 0 {
+			_ = h.runner("iptables", "-t", "mangle", "-D", "POSTROUTING", "-o", "rmnet+", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", prevTTL))
+			_ = h.runner("iptables", "-t", "mangle", "-D", "POSTROUTING", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", prevTTL))
+		}
+		if prevHL > 0 {
+			_ = h.runner("ip6tables", "-t", "mangle", "-D", "POSTROUTING", "-o", "rmnet+", "-j", "HL", "--hl-set", fmt.Sprintf("%d", prevHL))
+			_ = h.runner("ip6tables", "-t", "mangle", "-D", "POSTROUTING", "-j", "HL", "--hl-set", fmt.Sprintf("%d", prevHL))
+		}
+
+		if req.TTL == 0 && req.HL == 0 {
+			h.mu.Lock()
+			h.ttl = 0
+			h.hl = 0
+			h.autoStart = false
+			_ = h.saveConfigLocked()
+			h.mu.Unlock()
+
+			JSON(w, http.StatusOK, map[string]interface{}{
+				"success":    true,
+				"ttl":        0,
+				"hl":         0,
+				"is_enabled": false,
+				"autostart":  false,
+				"message":    "TTL rules disabled",
+			})
+			return
+		}
+
+		// Apply iptables TTL mangle rule (IPv4)
+		if err := h.runner("iptables", "-t", "mangle", "-A", "POSTROUTING", "-o", "rmnet+", "-j", "TTL", "--ttl-set", fmt.Sprintf("%d", req.TTL)); err != nil {
+			Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed to set TTL via iptables: %v", err))
+			return
+		}
+
+		// Apply ip6tables HL mangle rule (IPv6)
+		_ = h.runner("ip6tables", "-t", "mangle", "-A", "POSTROUTING", "-o", "rmnet+", "-j", "HL", "--hl-set", fmt.Sprintf("%d", hl))
+	}
 
 	h.mu.Lock()
 	h.ttl = req.TTL
@@ -255,5 +337,20 @@ func (h *NetworkHandler) SetDNS(w http.ResponseWriter, r *http.Request) {
 		"primary":   req.Primary,
 		"secondary": req.Secondary,
 		"message":   "DNS configuration updated",
+	})
+}
+
+// ReconnectWWAN triggers an OpenWrt netifd WWAN interface reconnect (/sbin/ifup wwan).
+func (h *NetworkHandler) ReconnectWWAN(w http.ResponseWriter, r *http.Request) {
+	if _, err := os.Stat("/sbin/ifup"); err != nil {
+		Error(w, http.StatusNotImplemented, "WWAN reconnect requires OpenWrt /sbin/ifup")
+		return
+	}
+	go func() {
+		_ = exec.Command("/sbin/ifup", "wwan").Run()
+	}()
+	JSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "WWAN reconnect triggered",
 	})
 }

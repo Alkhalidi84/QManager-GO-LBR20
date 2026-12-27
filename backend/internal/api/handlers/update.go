@@ -23,11 +23,11 @@ import (
 )
 
 const (
-	CurrentQManagerVersion = "1.2.1"
+	CurrentQManagerVersion = "1.3.0"
 	DefaultGitHubRepo      = "Alkhalidi84/QManager-GO-LBR20"
 	DefaultUpdateLockFile  = "/tmp/qmanager_update.lock"
 	DefaultUpdateDir       = "/tmp/qmanager_update"
-	DefaultBinaryPath      = "/usrdata/qmanager/qmanager"
+	DefaultBinaryPath      = "/usr/bin/qmanager-core"
 )
 
 const DefaultInitialChangelog = `### QManager-GO LBR20 Edition v1.2.1 (Cyber-Obsidian)

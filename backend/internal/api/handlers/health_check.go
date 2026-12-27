@@ -192,27 +192,27 @@ func (h *HealthCheckHandler) executeDiagnostics(jobID string) {
 		items = append(items, HealthCheckItem{
 			ID:         "perm_smd11_node",
 			Category:   "permissions",
-			Label:      "Qualcomm Baseband Character Device Access",
+			Label:      "Modem AT Serial Device Access",
 			Status:     "pass",
 			DurationMS: dPerm1,
-			Detail:     fmt.Sprintf("Character device accessible: %s", smdNode),
+			Detail:     fmt.Sprintf("Serial device accessible: %s", smdNode),
 		})
 	} else {
 		items = append(items, HealthCheckItem{
 			ID:         "perm_smd11_node",
 			Category:   "permissions",
-			Label:      "Qualcomm Baseband Character Device Access",
+			Label:      "Modem AT Serial Device Access",
 			Status:     "warn",
 			DurationMS: dPerm1,
-			Detail:     "Direct baseband node not found; running with mock transport",
+			Detail:     "Direct modem serial node not found; running with fallback transport",
 		})
 	}
 
 	// 2.2 Flash Persistent Storage Directory
 	tPerm2Start := time.Now()
-	persistPath := "/usrdata/qmanager"
+	persistPath := "/etc/qmanager"
 	if _, err := os.Stat(persistPath); err != nil {
-		persistPath = "/etc/qmanager"
+		persistPath = "/usrdata/qmanager"
 	}
 	persistStat, statErr := os.Stat(persistPath)
 	dPerm2 := int(time.Since(tPerm2Start).Milliseconds())
@@ -220,19 +220,19 @@ func (h *HealthCheckHandler) executeDiagnostics(jobID string) {
 		items = append(items, HealthCheckItem{
 			ID:         "perm_flash_persist",
 			Category:   "permissions",
-			Label:      "Flash Persistent Partition Directory (/usrdata)",
+			Label:      fmt.Sprintf("Persistent Configuration Directory (%s)", persistPath),
 			Status:     "pass",
 			DurationMS: dPerm2,
-			Detail:     fmt.Sprintf("Persistence partition accessible: %s (mode: %v)", persistPath, persistStat.Mode()),
+			Detail:     fmt.Sprintf("Persistence directory accessible: %s (mode: %v)", persistPath, persistStat.Mode()),
 		})
 	} else {
 		items = append(items, HealthCheckItem{
 			ID:         "perm_flash_persist",
 			Category:   "permissions",
-			Label:      "Flash Persistent Partition Directory (/usrdata)",
+			Label:      fmt.Sprintf("Persistent Configuration Directory (%s)", persistPath),
 			Status:     "warn",
 			DurationMS: dPerm2,
-			Detail:     fmt.Sprintf("Fallback directory accessible: %s", persistPath),
+			Detail:     fmt.Sprintf("Fallback directory: %s", persistPath),
 		})
 	}
 

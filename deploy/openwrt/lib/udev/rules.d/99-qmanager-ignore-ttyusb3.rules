@@ -1,3 +1,0 @@
-ACTION!="add|change|move|bind", GOTO="mm_qmanager_end"
-SUBSYSTEM=="tty", SUBSYSTEMS=="usb", ATTRS{idVendor}=="2c7c", ATTRS{bInterfaceNumber}=="03", ENV{ID_MM_PORT_IGNORE}="1"
-LABEL="mm_qmanager_end"

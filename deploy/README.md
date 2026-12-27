@@ -89,5 +89,5 @@ To uninstall QManager and remove systemd service:
 ---
 
 ## 🤝 Upstream & Credits
-- **Project Repository**: [latifangren/QManager-GO](https://github.com/latifangren/QManager-GO)
-- **Upstream UI Foundation**: [dr-dolomite/QManager-RM520N](https://github.com/dr-dolomite/QManager-RM520N)
+- **Project Repository**: [Alkhalidi84/QManager-GO](https://github.com/Alkhalidi84/QManager-GO)
+- **Upstream UI Foundation**: [Alkhalidi84/QManager-GO-LBR20](https://github.com/Alkhalidi84/QManager-GO-LBR20)

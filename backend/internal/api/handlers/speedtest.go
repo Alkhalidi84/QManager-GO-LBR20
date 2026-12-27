@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
+
+	"qmanager/internal/platform"
 	"time"
 
 	"github.com/showwin/speedtest-go/speedtest"
@@ -195,9 +198,17 @@ func (h *SpeedtestHandler) StartTest(w http.ResponseWriter, r *http.Request) {
 		}
 		sIDNum, _ := strconv.Atoi(targetServer.ID)
 
+		lanIP := platform.GetDefaultGatewayIP()
+		if lanIP == "" {
+			lanIP = "192.168.8.1"
+		}
+		lanName := "br-lan"
+		if _, err := os.Stat("/sys/class/net/br-lan"); err != nil {
+			lanName = "bridge0"
+		}
 		ifaceInfo := map[string]interface{}{
-			"internalIp": "192.168.1.1",
-			"name":       "bridge0",
+			"internalIp": lanIP,
+			"name":       lanName,
 			"macAddr":    "00:00:00:00:00:00",
 			"isVpn":      false,
 			"externalIp": extIP,

@@ -668,3 +668,33 @@ func (h *CellularHandler) HandleTowerLockCGI(w http.ResponseWriter, r *http.Requ
 		"message": "Tower lock updated successfully",
 	})
 }
+
+// SetBandPriority configures LTE band acquisition priority via AT+QCFG="lte/bandprior" (EG18-EA write-only, 1-3 bands in range 1-43).
+func (h *CellularHandler) SetBandPriority(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Bands []int `json:"bands"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Bands) == 0 || len(req.Bands) > 3 {
+		Error(w, http.StatusBadRequest, "Provide 1 to 3 LTE band numbers (1-43)")
+		return
+	}
+	var parts []string
+	for _, b := range req.Bands {
+		if b < 1 || b > 43 {
+			Error(w, http.StatusBadRequest, fmt.Sprintf("Invalid LTE band %d (must be 1-43)", b))
+			return
+		}
+		parts = append(parts, strconv.Itoa(b))
+	}
+	cmd := fmt.Sprintf(`AT+QCFG="lte/bandprior",%s`, strings.Join(parts, ","))
+	if _, err := h.engine.Exec(cmd); err != nil {
+		Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed to apply LTE band priority: %v", err))
+		return
+	}
+	JSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"bands":   req.Bands,
+		"command": cmd,
+		"message": "LTE band priority updated",
+	})
+}

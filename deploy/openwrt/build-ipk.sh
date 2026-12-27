@@ -2,7 +2,7 @@
 set -euo pipefail
 
 BIN_PATH="${1:-qmanager-armv7}"
-VERSION="${2:-1.2.1-lbr20}"
+VERSION="${2:-1.3.0-lbr20}"
 ARCH="${3:-arm_cortex-a7_neon-vfpv4}"
 OUT_IPK="${4:-qmanager_${VERSION}_${ARCH}.ipk}"
 
@@ -11,7 +11,7 @@ OUT_IPK="${4:-qmanager_${VERSION}_${ARCH}.ipk}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-mkdir -p "$WORK/data/usr/bin"          "$WORK/data/etc/config"          "$WORK/data/etc/init.d"          "$WORK/data/lib/udev/rules.d"          "$WORK/control"
+mkdir -p "$WORK/data/usr/bin"          "$WORK/data/etc/config"          "$WORK/data/etc/init.d"          "$WORK/control"
 
 cp "$BIN_PATH" "$WORK/data/usr/bin/qmanager-core"
 chmod 0755 "$WORK/data/usr/bin/qmanager-core"
@@ -22,8 +22,6 @@ chmod 0644 "$WORK/data/etc/config/qmanager"
 cp deploy/openwrt/etc/init.d/qmanager "$WORK/data/etc/init.d/qmanager"
 chmod 0755 "$WORK/data/etc/init.d/qmanager"
 
-cp deploy/openwrt/lib/udev/rules.d/99-qmanager-ignore-ttyusb3.rules    "$WORK/data/lib/udev/rules.d/99-qmanager-ignore-ttyusb3.rules"
-chmod 0644 "$WORK/data/lib/udev/rules.d/99-qmanager-ignore-ttyusb3.rules"
 
 INSTALLED_SIZE="$(du -sb "$WORK/data" | awk '{print $1}')"
 
