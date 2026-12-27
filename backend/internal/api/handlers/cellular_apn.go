@@ -409,6 +409,7 @@ func (h *CellularApnHandler) applyApnAttachCycle(cid int, pdpType, apn string, a
 		return fmt.Errorf("apn_mismatch: Requested %s, network negotiated %s", apn, negotiatedApn)
 	}
 
+	scheduleWWANRecovery()
 	return nil
 }
 

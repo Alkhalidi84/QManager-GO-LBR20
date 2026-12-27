@@ -171,6 +171,7 @@ func (h *NetworkPriorityHandler) SetPriority(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	scheduleWWANRecovery()
 	Success(w, map[string]interface{}{
 		"message": "RAT acquisition order updated successfully",
 		"order":   order,

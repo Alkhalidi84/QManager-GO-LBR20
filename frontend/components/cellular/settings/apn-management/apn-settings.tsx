@@ -227,43 +227,7 @@ const COMPARE = {
   HEIGHT: "h-[5.625rem] rounded-field!",
 } as const;
 
-interface ReadoutRowProps {
-  label: string;
-  value: string;
-  /** Machine string (identifier / address) vs. human-authored label. */
-  mono?: boolean;
-  /** True when the value is a real reading rather than an em-dash. */
-  known: boolean;
-  /** Full, untruncated text for the hover/focus tooltip. */
-  title?: string;
-  className?: string;
-}
 
-function ReadoutRow({
-  label,
-  value,
-  mono = false,
-  known,
-  title,
-  className,
-}: ReadoutRowProps) {
-  return (
-    <div className={cn(READOUT_ROW.ROOT, className)}>
-      <span className={READOUT_ROW.LABEL}>{label}</span>
-      <div className={READOUT_ROW.VALUE_GROUP}>
-        <span
-          title={title}
-          className={cn(
-            mono ? READOUT_ROW.VALUE_MONO : READOUT_ROW.VALUE_TEXT,
-            !known && "text-on-surface-variant",
-          )}
-        >
-          {value}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 function NetworkGrantedCard({
   status,
@@ -363,13 +327,25 @@ function NetworkGrantedCard({
           : t(`${R}.ip_none`);
 
   return (
-    <Card className={cn(CARD_SHELL)}>
-      <CardHeader className={CARD_PAD}>
-        <CardTitle className={CARD_TITLE}>{t(`${R}.title`)}</CardTitle>
-        <CardDescription>{t(`${R}.description`)}</CardDescription>
-      </CardHeader>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+      <CardContent className={cn(CARD_PAD, "flex flex-col gap-3.5 py-4")}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                attached ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" : "bg-muted-foreground/50",
+              )}
+            />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Live Bearer State
+            </span>
+          </div>
+          <span className="text-[11px] text-muted-foreground/80">
+            {t(`${R}.description`)}
+          </span>
+        </div>
 
-      <CardContent className={cn(CARD_PAD, "flex flex-col gap-4")}>
         {error && !status ? (
           <TonalBanner
             tone="destructive"
@@ -380,11 +356,6 @@ function NetworkGrantedCard({
           </TonalBanner>
         ) : null}
 
-        {/* Frozen, not absent. A failed read has no values at all and takes the
-            banner above; this is the harder case — every figure below is still
-            drawn, still looks current, and may no longer be true. The `warning`
-            role and the `schedule` glyph match the family's poller band so a
-            user meets one signal, not two. */}
         {isStale && status ? (
           <TonalBanner
             tone="warning"
@@ -395,95 +366,134 @@ function NetworkGrantedCard({
           </TonalBanner>
         ) : null}
 
-        {/* The comparison pair. The APN no longer appears as a readout row
-            below — it is one fact, and stating it twice on one band is what
-            this re-authoring set out to stop. */}
-        <div className={COMPARE.GRID}>
-          <div className={cn(COMPARE.BLOCK, COMPARE.NEUTRAL)}>
-            <span className={COMPARE.EYEBROW}>
-              {t(`${R}.configured_label`)}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 @4xl/main:grid-cols-4">
+          {/* Tile 1: Configured APN */}
+          <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-[#0b101d]/80 px-3.5 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300">
+              <MaterialSymbol name="settings" size={20} />
             </span>
-            <span className={COMPARE.VALUE_ROW}>
-              <span
-                className={cn(COMPARE.VALUE, !configured && COMPARE.VALUE_UNKNOWN)}
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-muted-foreground">
+                {t(`${R}.configured_label`)}
+              </div>
+              <div
+                className={cn(
+                  "truncate font-mono text-sm font-semibold text-foreground",
+                  !configured && "opacity-60",
+                )}
+                title={configured ?? undefined}
               >
                 {configured ?? EM_DASH}
-              </span>
-            </span>
-            <span className={COMPARE.PROVENANCE}>{t(`${R}.source_stored`)}</span>
+              </div>
+              <div className="truncate text-[11px] text-muted-foreground/85">
+                {t(`${R}.source_stored`)}
+              </div>
+            </div>
           </div>
 
+          {/* Tile 2: Network Granted */}
           <div
             className={cn(
-              COMPARE.BLOCK,
+              "flex items-center gap-3 rounded-xl border px-3.5 py-3",
               !comparable
-                ? COMPARE.NEUTRAL
+                ? "border-white/8 bg-[#0b101d]/80"
                 : grantedMatches
-                  ? COMPARE.MATCH
-                  : COMPARE.DRIFT,
+                  ? "border-emerald-500/30 bg-emerald-500/[0.08]"
+                  : "border-rose-500/35 bg-rose-500/[0.08]",
             )}
           >
-            <span className={COMPARE.EYEBROW}>{t(`${R}.granted_label`)}</span>
-            <span className={COMPARE.VALUE_ROW}>
-              {comparable ? (
-                <MaterialSymbol
-                  name={grantedMatches ? "check_circle" : "warning"}
-                  filled
-                  size={COMPARE.MARK_GLYPH_SIZE}
-                  className={COMPARE.MARK_GLYPH}
-                />
-              ) : null}
-              <span
-                className={cn(COMPARE.VALUE, !servingApn && COMPARE.VALUE_UNKNOWN)}
+            <span
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border",
+                !comparable
+                  ? "border-white/10 bg-white/5 text-slate-300"
+                  : grantedMatches
+                    ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                    : "border-rose-400/30 bg-rose-500/15 text-rose-300",
+              )}
+            >
+              <MaterialSymbol
+                name={!comparable ? "public" : grantedMatches ? "check_circle" : "warning"}
+                filled={comparable}
+                size={20}
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-muted-foreground">
+                {t(`${R}.granted_label`)}
+              </div>
+              <div
+                className={cn(
+                  "truncate font-mono text-sm font-semibold text-foreground",
+                  !servingApn && "opacity-60",
+                )}
+                title={servingApn ?? undefined}
               >
                 {servingApn ?? EM_DASH}
-              </span>
-            </span>
-            <span className={COMPARE.PROVENANCE}>
-              {t(`${R}.source_negotiated`)}
-            </span>
+              </div>
+              <div
+                className={cn(
+                  "truncate text-[11px]",
+                  !comparable
+                    ? "text-muted-foreground/85"
+                    : grantedMatches
+                      ? "text-emerald-300/90"
+                      : "text-rose-300/90",
+                )}
+              >
+                {t(`${R}.source_negotiated`)}
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div className={READOUT_ROW.GRID}>
-          <ReadoutRow
-            label={t(`${R}.granted_ip`)}
-            value={grantedIp ?? EM_DASH}
-            known={!!grantedIp}
-          />
-          {/* One word. Never "Attached" unconditionally — the state is derived
-              from whether an address was actually granted. */}
-          <ReadoutRow
-            label={t(`${R}.bearer_state`)}
-            value={
-              status
-                ? attached
-                  ? t(`${R}.attached`)
-                  : t(`${R}.not_attached`)
-                : EM_DASH
-            }
-            known={!!status}
-          />
-          <ReadoutRow
-            label={t(`${R}.ipv4`)}
-            value={v4 ?? EM_DASH}
-            title={v4 ?? undefined}
-            known={!!v4}
-            mono
-          />
-          {/* Beside IPv4, not full width. A RAW IPv6 reaches 39 characters, but
-              `compressIPv6` (RFC 5952) has already run by the time this value
-              arrives — a real granted address compresses to roughly half that,
-              and fits the half-card column the same way IPv4 does. `title`
-              keeps the untruncated address recoverable on the rare address
-              that still doesn't. */}
-          <ReadoutRow
-            label={t(`${R}.ipv6`)}
-            value={v6 ?? EM_DASH}
-            title={v6 ?? undefined}
-            known={!!v6}
-            mono
-          />
+          {/* Tile 3: Bearer & Protocol */}
+          <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-[#0b101d]/80 px-3.5 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-400/25 bg-cyan-500/10 text-cyan-300">
+              <MaterialSymbol name="signal_cellular_alt" size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-muted-foreground">
+                {t(`${R}.bearer_state`)}
+              </div>
+              <div className="truncate text-sm font-semibold text-foreground">
+                {status
+                  ? attached
+                    ? t(`${R}.attached`)
+                    : t(`${R}.not_attached`)
+                  : EM_DASH}
+              </div>
+              <div className="truncate text-[11px] text-muted-foreground/85">
+                {grantedIp ?? EM_DASH}
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 4: WAN Address */}
+          <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-[#0b101d]/80 px-3.5 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-violet-400/25 bg-violet-500/10 text-violet-300">
+              <MaterialSymbol name="dns" size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-muted-foreground">
+                WAN Address
+              </div>
+              <div
+                className={cn(
+                  "truncate font-mono text-sm font-semibold text-foreground",
+                  !v4 && "opacity-60",
+                )}
+                title={v4 ?? undefined}
+              >
+                {v4 ?? EM_DASH}
+              </div>
+              <div
+                className="truncate font-mono text-[11px] text-muted-foreground/85"
+                title={v6 ?? undefined}
+              >
+                IPv6: {v6 ?? EM_DASH}
+              </div>
+            </div>
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -575,11 +585,78 @@ const APNSettingsComponent = () => {
     ? profileOverride.name
     : t(`${K}.managed_by_profile_fallback`);
 
+  const modemModelUpper = (status?.device?.model ?? "").toUpperCase();
+  const isLteOnlyModem =
+    modemModelUpper.startsWith("EG18") ||
+    modemModelUpper.startsWith("EG12") ||
+    modemModelUpper.startsWith("EP06") ||
+    modemModelUpper.startsWith("EC25") ||
+    modemModelUpper.startsWith("EM12") ||
+    modemModelUpper.startsWith("EM06") ||
+    (Boolean(status?.device?.supported_lte_bands) &&
+      !status?.device?.supported_nsa_nr5g_bands &&
+      !status?.device?.supported_sa_nr5g_bands);
+
+  const hasV4 = Boolean(status?.network?.wan_ipv4?.trim());
+  const hasV6 = Boolean(status?.network?.wan_ipv6?.trim());
+  const isAttached = hasV4 || hasV6;
+  const protoPill = hasV4 && hasV6 ? "Dual" : hasV4 ? "IPv4" : hasV6 ? "IPv6" : "";
+
   return (
     <div className={PAGE_ROOT}>
       <CellularPageHeader
-        title={t(`${K}.page.title`)}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>{t(`${K}.page.title`)}</span>
+            {isLteOnlyModem ? (
+              <span className="inline-flex items-center rounded-full border border-cyan-400/35 bg-cyan-500/12 px-2.5 py-0.5 text-xs font-semibold tracking-normal text-cyan-300">
+                4G LTE · {status?.device?.model?.trim() || "EG18-EA"}
+              </span>
+            ) : null}
+          </span>
+        }
         description={t(`${K}.page.description`)}
+        actions={
+          !isLoading && !isSaving && !isReconciling ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  refresh();
+                  refreshMbn();
+                }}
+                className={PILL_ACTION}
+              >
+                <MaterialSymbol name="refresh" size={PILL_ACTION_GLYPH} />
+                {t(`${K}.readout.reread`)}
+              </Button>
+              {status ? (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+                    isAttached
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                      : "border-white/15 bg-white/5 text-muted-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      isAttached ? "bg-emerald-400" : "bg-muted-foreground",
+                    )}
+                  />
+                  {isAttached
+                    ? protoPill
+                      ? `Attached · ${protoPill}`
+                      : "Attached"
+                    : "Not attached"}
+                </span>
+              ) : null}
+            </>
+          ) : null
+        }
       />
 
       {error && !isLoading ? (
@@ -681,27 +758,7 @@ const APNSettingsComponent = () => {
         </motion.div>
       </motion.div>
 
-      {/* The resting re-read. `refresh` was wired but reachable ONLY from
-          inside the error banner, so the affordance existed exactly when the
-          page had already failed. Hidden while a write is in flight — the
-          card's own save bar owns that moment, and two status lines would
-          contradict each other. The poller feeding Band A re-reads itself. */}
-      {!isLoading && !isSaving && !isReconciling ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              refresh();
-              refreshMbn();
-            }}
-            className={PILL_ACTION}
-          >
-            <MaterialSymbol name="refresh" size={PILL_ACTION_GLYPH} />
-            {t(`${K}.readout.reread`)}
-          </Button>
-        </div>
-      ) : null}
+
     </div>
   );
 };

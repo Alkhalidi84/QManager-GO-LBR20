@@ -380,8 +380,31 @@ export function ApnSettingsCard({
     );
   };
 
+  const formatCidLabel = (value: number) => {
+    const ctx = contexts.find((item) => item.cid === value);
+    const base = t(`${K}.edit.fields.modem_profile.option_template`, { cid: value });
+    if (!ctx) return base;
+    const apnLabel = ctx.apn?.trim();
+    if (ctx.apn_type === "ims") {
+      return `${base} — ${apnLabel || "ims"} (Reserved)`;
+    }
+    if (ctx.apn_type === "emergency") {
+      return `${base} — ${apnLabel || "sos"} (Reserved)`;
+    }
+    if (ctx.is_internet || activeCid === value) {
+      return apnLabel ? `${base} — ${apnLabel} (Active)` : `${base} (Active)`;
+    }
+    return apnLabel ? `${base} — ${apnLabel}` : base;
+  };
+
+  const reservedSummary = contexts
+    .filter((ctx) => ctx.apn_type === "ims" || ctx.apn_type === "emergency")
+    .map((ctx) => `CID ${ctx.cid} (${ctx.apn?.trim() || (ctx.apn_type === "ims" ? "ims" : "sos")})`)
+    .join(" · ");
+
   return (
-    <Card className={cn(CARD_SHELL)}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED]/85 via-[#38BDF8]/75 to-[#8B5CF6]/85" />
       <CardHeader className={CARD_PAD}>
         <CardTitle className={CARD_TITLE}>{t(`${K}.card.title`)}</CardTitle>
         <CardDescription>{t(`${K}.card.description`)}</CardDescription>
@@ -476,9 +499,7 @@ export function ApnSettingsCard({
                           `${K}.edit.fields.modem_profile.placeholder`,
                         )}
                       >
-                        {t(`${K}.edit.fields.modem_profile.option_template`, {
-                          cid,
-                        })}
+                        {formatCidLabel(Number(cid))}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="rounded-tile">
@@ -487,10 +508,7 @@ export function ApnSettingsCard({
                         : [...FALLBACK_CIDS]
                       ).map((value) => (
                         <SelectItem key={value} value={String(value)}>
-                          {t(
-                            `${K}.edit.fields.modem_profile.option_template`,
-                            { cid: value },
-                          )}
+                          {formatCidLabel(value)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -550,7 +568,14 @@ export function ApnSettingsCard({
                 </Button>
               ) : null}
             </div>
-            <p className={SAVE_BAR.NOTE}>{t(`${K}.save_connection_notice`)}</p>
+            {reservedSummary ? (
+              <p className="text-[11px] text-muted-foreground/85">
+                Reserved contexts: {reservedSummary}
+              </p>
+            ) : null}
+            <p className={SAVE_BAR.NOTE}>
+              Saving re-attaches cellular data for about 4 seconds and refreshes wwan0 automatically. Local router UI stays reachable.
+            </p>
           </div>
         </form>
       </CardContent>

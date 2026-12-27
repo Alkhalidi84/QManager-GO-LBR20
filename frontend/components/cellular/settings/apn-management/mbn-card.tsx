@@ -120,6 +120,7 @@ export function MBNCard({
 
   const [showRebootDialog, setShowRebootDialog] = React.useState(false);
   const [isRebooting, setIsRebooting] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
 
   // Roving tabindex for the bundle radiogroup. Declared above the loading
   // early-return, because hooks cannot sit behind a branch.
@@ -153,7 +154,17 @@ export function MBNCard({
   const profileDirty = !autoOn && !!selectedName && selectedName !== liveSelectedName;
   const changeCount = (autoDirty ? 1 : 0) + (profileDirty ? 1 : 0);
 
-  const bundles = profiles ?? [];
+  const rawBundles = profiles ?? [];
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const bundles = [...rawBundles]
+    .sort((a, b) => {
+      const aScore = (a.selected && a.activated ? 2 : a.selected ? 1 : 0);
+      const bScore = (b.selected && b.activated ? 2 : b.selected ? 1 : 0);
+      return bScore - aScore;
+    })
+    .filter((bundle) =>
+      !normalizedQuery || bundle.name.toLowerCase().includes(normalizedQuery),
+    );
 
   // ---------------------------------------------------------------------------
   // The radiogroup's keyboard contract
@@ -266,7 +277,8 @@ export function MBNCard({
   };
 
   return (
-    <Card className={cn(CARD_SHELL)}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED]/85 via-[#38BDF8]/75 to-[#8B5CF6]/85" />
       <CardHeader className={CARD_PAD}>
         <CardTitle className={CARD_TITLE}>{t(`${K}.title`)}</CardTitle>
         <CardDescription>{t(`${K}.description`)}</CardDescription>
@@ -329,7 +341,7 @@ export function MBNCard({
             nothing: some firmware really does ship no bundle list, and there
             automatic selection is not a preference, it is the only option.
             Geometry imported from the family's empty-state constant. */}
-        {profiles !== null && bundles.length === 0 ? (
+        {profiles !== null && rawBundles.length === 0 ? (
           <div className={EMPTY_BLOCK.ROOT}>
             <MaterialSymbol
               name="sim_card"
@@ -339,11 +351,41 @@ export function MBNCard({
             <span className={EMPTY_BLOCK.TITLE}>{t(`${K}.empty.title`)}</span>
             <span className={EMPTY_BLOCK.BODY}>{t(`${K}.empty.body`)}</span>
           </div>
-        ) : bundles.length === 0 ? null : (
-          <div className="flex flex-col gap-2">
-            <span className={SETTING_ROW.CONSEQUENCE}>
-              {t(`${K}.list_label`)}
-            </span>
+        ) : rawBundles.length === 0 ? null : (
+          <div className="flex flex-col gap-2.5">
+            <div className="relative">
+              <MaterialSymbol
+                name="search"
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search MBN bundles..."
+                aria-label="Search MBN bundles"
+                className="h-9 w-full rounded-lg border border-white/10 bg-black/25 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground/75 focus:border-cyan-400/50 focus:outline-none"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear MBN search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+                >
+                  <MaterialSymbol name="close" size={14} />
+                </button>
+              ) : null}
+            </div>
+            <div className="flex items-center justify-between">
+              <span className={SETTING_ROW.CONSEQUENCE}>
+                {t(`${K}.list_label`)}
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground/80">
+                {bundles.length} / {rawBundles.length}
+              </span>
+            </div>
             <motion.div
               role="radiogroup"
               aria-label={t(`${K}.list_label`)}
