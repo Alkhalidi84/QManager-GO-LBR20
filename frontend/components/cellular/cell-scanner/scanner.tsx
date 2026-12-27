@@ -22,7 +22,6 @@ import { ScannerSkeleton } from "./scanner-skeleton";
 import SiblingRouteLink from "./sibling-link";
 import {
   PILL_ACTION,
-  POSTURE_DISC,
   POSTURE_GLYPH,
   RESULTS_CARD,
   SECTION_HEAD,
@@ -31,24 +30,6 @@ import {
   type SignalTier,
 } from "./shapes";
 import { summariseSweep } from "./summaries";
-
-// =============================================================================
-// Full band scan — the run and its results
-// =============================================================================
-// Two objects, and the split is the redesign. The HERO owns the run: its
-// posture and its buttons, always mounted, morphing rather than being replaced.
-// The RESULTS CARD owns the rows and nothing else, showing a skeleton, a state
-// panel or the table.
-//
-// The incumbent swapped one card body between four unrelated full-height
-// layouts, so the action row appeared and disappeared with the state it happened
-// to be rendered beside.
-//
-// The results card is always mounted, same as the neighbour route (2026-09-10):
-// at idle it shows the shared `ScanEmptyState`, the same object a completed
-// sweep with zero results falls back to, so the two causes read alike and the
-// card never has to unmount.
-// =============================================================================
 
 function buildCsvRows(results: CellScanResult[]): string[] {
   return results.map((r) =>
@@ -60,24 +41,20 @@ function buildCsvRows(results: CellScanResult[]): string[] {
       r.band,
       r.earfcn,
       r.pci,
-      r.cellID,
-      r.tac,
-      r.bandwidth,
+      r.cellID ? r.cellID.toString(16).toUpperCase() : "",
+      r.tac ? r.tac.toString(16).toUpperCase() : "",
+      r.bandwidth || "",
       r.signalStrength,
+      r.rsrq ?? "",
+      r.rssi ?? "",
+      r.sinr ?? "",
     ].join(","),
   );
 }
 
 const CELL_SCAN_CSV_HEADER =
-  "Network,Provider,MCC,MNC,Band,EARFCN,PCI,Cell ID,TAC,Bandwidth,Signal (dBm)";
+  "Network,Type/Provider,MCC,MNC,Band,EARFCN,PCI,Cell ID,TAC,Bandwidth (MHz),RSRP (dBm),RSRQ (dB),RSSI (dBm),SINR (dB)";
 
-/**
- * Posture -> its two copy keys, spelled out as LITERALS.
- *
- * `i18n:check` grades a missing key as a warning and exits 0, so a stem it
- * cannot see statically is a stem nothing will ever report on. An interpolated
- * `` `posture.${posture}_title` `` is invisible to it; this is not.
- */
 const POSTURE_COPY = {
   idle: {
     title: "cell_scanner.run.idle_title",
@@ -87,8 +64,6 @@ const POSTURE_COPY = {
     title: "cell_scanner.run.scanning_title",
     body: "cell_scanner.run.scanning_body",
   },
-  // No `body` on `complete`: the rail's figure IS the count, so a sentence
-  // restating it was the same fact twice, 40px apart. See `shapes.ts`'s header.
   complete: { title: "cell_scanner.run.complete_title" },
   failed: {
     title: "cell_scanner.run.failed_title",
@@ -96,18 +71,8 @@ const POSTURE_COPY = {
   },
 } as const;
 
-/** The neighbour route, for the header cross-link. Literal, not built at runtime. */
 const NEIGHBOUR_ROUTE = "/cellular/cell-scanner/neighbourcell-scanner";
 
-/**
- * A uniform tier -> its verdict copy and mark, spelled out as LITERALS.
- *
- * `i18n:check` only sees keys it can read statically, so an interpolated
- * `` `verdict_all_${tier}` `` is a key nothing will ever report as missing. The
- * glyphs are the bar-count marks: three verdicts can appear in one slot and
- * `success-container` / `warning-container` are 1.03:1 apart, so the mark is
- * what tells them apart in sunlight, in greyscale and under deuteranopia.
- */
 const VERDICT_COPY = {
   good: {
     key: "cell_scanner.run.verdict_all_good",
@@ -126,15 +91,6 @@ const VERDICT_COPY = {
   },
 } as const;
 
-/**
- * A signal tier -> its label key, spelled out as LITERALS.
- *
- * The summary tile's disc is a `MaterialSymbol`, which is ligature-driven and
- * therefore always `aria-hidden` — so the tier reaches a screen reader only
- * through this label, rendered `sr-only` inside the disc. Same literal-stem rule
- * as `POSTURE_COPY`: `i18n:check` cannot see an interpolated key, so a key built
- * at runtime is a key nothing will ever report as missing.
- */
 const SIGNAL_LABEL_KEY: Record<SignalTier, string> = {
   good: "cell_scanner.signal.good",
   fair: "cell_scanner.signal.fair",
@@ -142,12 +98,16 @@ const SIGNAL_LABEL_KEY: Record<SignalTier, string> = {
   none: "cell_scanner.signal.none",
 };
 
+function formatGroupLabel(provider: string, fallback: string): string {
+  const lower = (provider || "").trim().toLowerCase();
+  if (lower === "serving") return "Serving";
+  if (lower === "intra") return "Intra-Freq";
+  if (lower === "inter") return "Inter-Freq";
+  return provider || fallback;
+}
+
 export function FullScanner() {
   const { t } = useTranslation("cellular");
-  // `elapsedSeconds` is deliberately NOT destructured. The hook still computes
-  // and returns it — the transport was left alone so this stays a surface
-  // decision — but the running state carries no numbers at all now. See
-  // `run-hero.tsx`.
   const { status, results, error, startScan } = useCellScanner();
   const [lockTarget, setLockTarget] = React.useState<LockCellTarget | null>(
     null,
@@ -159,8 +119,6 @@ export function FullScanner() {
 
   const handleLockCell = React.useCallback((cell: CellScanResult) => {
     setLockTarget({
-      // The endpoint takes two different payloads and rejects the wrong one, so
-      // the branch happens once here rather than inside the dialog's request.
       kind: cell.networkType.toUpperCase().startsWith("NR") ? "nr_sa" : "lte",
       networkType: cell.networkType,
       pci: cell.pci,
@@ -181,15 +139,21 @@ export function FullScanner() {
 
   const copy = POSTURE_COPY[posture];
 
-  // The run's own count, folded into the tile grid as a peer instead of a
-  // larger rail beside it — see `RunHero`'s `hideRail` and `RunSummary`'s
-  // `leading`. Its label is its own key: the rail still says "Sweep finished".
   const totalCellsTile = hasResults ? (
-    <div className={SUMMARY.TILE}>
-      <span className={cn(SUMMARY.DISC, POSTURE_DISC.complete)}>
+    <div
+      className={cn(
+        SUMMARY.TILE,
+        "relative overflow-hidden border border-[#06B6D4]/30 bg-[#111722]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_26px_-18px_rgba(2,6,23,0.85)]",
+      )}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#3B82F6] to-[#7C3AED] opacity-90"
+      />
+      <span className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-[#22D3EE]/35 bg-[#06B6D4]/14 text-[#38BDF8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
         <MaterialSymbol
           name={POSTURE_GLYPH.complete.glyph}
-          size={26}
+          size={24}
           filled={POSTURE_GLYPH.complete.filled}
         />
       </span>
@@ -198,7 +162,7 @@ export function FullScanner() {
           {t("cell_scanner.run.summary_total_cells")}
         </span>
         <span className={SUMMARY.DETAILS}>
-          <span className={SUMMARY.DETAIL_FIGURE}>
+          <span className={cn(SUMMARY.DETAIL_FIGURE, "font-semibold text-foreground")}>
             {t("cell_scanner.results.count", { count: results.length })}
           </span>
         </span>
@@ -206,26 +170,18 @@ export function FullScanner() {
     </div>
   ) : null;
 
-  // Every aggregate on this page, derived once. `summariseSweep` is pure and
-  // total: an empty array, a single row and an all-sentinel result set all
-  // return a well-formed summary rather than `NaN` or `-Infinity`.
   const summary = React.useMemo(() => summariseSweep(results), [results]);
 
   const summaryTiles = React.useMemo<SummaryTile[]>(() => {
     const tiles: SummaryTile[] = summary.groups.map((group) => ({
-      // The worker can report a cell with no operator name at all. An empty
-      // label would render as a blank tile with a disc beside it.
       id: group.provider || "__unnamed",
-      label: group.provider || t("cell_scanner.run.summary_provider_unknown"),
-      // The tile's disc is the group's best measured tier, graded in
-      // `summaries.ts`. The label is the tier in words for a screen reader,
-      // since the glyph carrying it is a ligature and always aria-hidden.
+      label: formatGroupLabel(
+        group.provider,
+        t("cell_scanner.run.summary_provider_unknown"),
+      ),
       tier: group.tier,
       tierLabel: t(SIGNAL_LABEL_KEY[group.tier]),
       details: [
-        // The count moved into the fact line when the tile became a row: the
-        // disc holds the left edge now, and a bare numeral with no unit beside
-        // it read as a second, competing figure to the rail's count.
         {
           text: t("cell_scanner.results.count", { count: group.cells }),
           voice: "figure" as const,
@@ -243,17 +199,12 @@ export function FullScanner() {
       ],
     }));
 
-    // A dense urban sweep returns roaming partners nobody asked about. The
-    // grid caps itself and says so rather than growing into a list.
     if (summary.overflowProviders > 0) {
       tiles.push({
         id: "__overflow",
         label: t("cell_scanner.run.summary_others", {
           count: summary.overflowProviders,
         }),
-        // The best tier among the FOLDED groups, not `none`: the overflow may
-        // hold the strongest reading of the whole run, and a muted disc there
-        // would claim nothing in it was measured.
         tier: summary.overflowTier,
         tierLabel: t(SIGNAL_LABEL_KEY[summary.overflowTier]),
         details: [
@@ -273,8 +224,6 @@ export function FullScanner() {
   const verdict = React.useMemo<SummaryVerdict | null>(() => {
     if (results.length === 0) return null;
 
-    // Nothing at all was measured: every row is the 0 sentinel. Muted, because
-    // that is an absence of readings, not a bad reading.
     if (summary.measured === 0) {
       return {
         tone: "muted",
@@ -283,8 +232,6 @@ export function FullScanner() {
       };
     }
 
-    // A mixed spread gets NO verdict. "The readings vary" explains nothing, and
-    // a strip that is always present stops being read.
     if (!summary.uniform) return null;
 
     const spec = VERDICT_COPY[summary.uniform];
@@ -295,10 +242,6 @@ export function FullScanner() {
     };
   }, [results.length, summary, t]);
 
-  // The failed posture's title is the MODEM'S message when it gave one. A
-  // generic "Scan failed" over a specific reason is a downgrade — and when it is
-  // the modem's own string it is a raw machine string, so it takes machine
-  // voice. Authored English never does.
   const usesModemMessage = posture === "failed" && Boolean(error);
   const postureTitle =
     usesModemMessage && error ? error : t(copy.title);
@@ -317,9 +260,6 @@ export function FullScanner() {
               href={NEIGHBOUR_ROUTE}
               glyph="cell_tower"
               label={t("cell_scanner.run.link_neighbour")}
-              // The scan singleton is one `flock` across both routes, so the
-              // neighbour read would be refused with `other_scan_running`
-              // anyway. Say so here rather than at the far end.
               blockedReason={
                 isScanning ? t("cell_scanner.run.link_blocked") : null
               }
@@ -329,18 +269,11 @@ export function FullScanner() {
           postureTitleIsMachine={usesModemMessage}
           postureBody={postureBody}
           metric={hasResults ? results.length : null}
-          // THE SWEEP COLLAPSES AT IDLE. It holds the modem's AT lock for
-          // 30-180 seconds, so the grow lands once, early, and then the reader
-          // waits — the morph reads as the page committing to a long operation.
           idleCollapsed
-          // Only when there is a folded-in `totalCellsTile` to take its place —
-          // `RunHero` falls back to its own rail otherwise.
           hideRail={hasResults}
           summary={
             isScanning || posture === "complete" ? (
               <RunSummary
-                // While a sweep runs, the panel would otherwise show the LAST
-                // run's numbers under this run's posture.
                 isLoading={isScanning}
                 tiles={summaryTiles}
                 verdict={verdict}
@@ -350,10 +283,6 @@ export function FullScanner() {
             ) : null
           }
           actions={
-            // NOTHING ON THE FAILED POSTURE, deliberately. The results card
-            // below carries the recovery action in that state, so a launch
-            // button here would put two buttons on one screen for one act — the
-            // same duplication that retired the empty panel's own trigger.
             posture === "failed" ? null : (
               <>
                 <Button
@@ -371,10 +300,6 @@ export function FullScanner() {
                         : undefined
                     }
                   />
-                  {/* Three distinct labels for three distinct acts. Both
-                      scanning routes shipped the identical string "Start New
-                      Scan" for runs that differ by ~100x in what they cost the
-                      modem. */}
                   {isScanning
                     ? t("cell_scanner.run.scanning_action")
                     : hasResults
@@ -404,40 +329,19 @@ export function FullScanner() {
             <ScannerSkeleton />
           ) : posture === "failed" ? (
             <ScanErrorState
-              // NO `message` HERE, deliberately. The hero rail 200px above
-              // already carries the modem's own words as its posture title;
-              // passing them again made the failed state two identical
-              // disc-title-body stacks on one screen, which is the same "two
-              // objects, one fact" duplication that retired the posture chip.
-              // The rail names the problem, this panel offers the recovery.
               title={t("cell_scanner.results.error_title")}
               body={t("cell_scanner.results.error_body")}
               retryLabel={t("cell_scanner.results.error_retry")}
               onRetry={startScan}
             />
           ) : results.length > 0 ? (
-            <>
-              <ScanResultView data={results} onLockCell={handleLockCell} />
-
-              {/* End-justified, below the table's own footer/pager — the
-                  header action row now carries only "Sweep again"; exporting a
-                  finished sweep is a fact about the table, so it lives at the
-                  table's own bottom edge. Mirrors the neighbour route. */}
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="tonal-neutral"
-                  className={PILL_ACTION}
-                  onClick={handleDownload}
-                >
-                  <MaterialSymbol name="download" size={18} />
-                  {t("cell_scanner.run.download")}
-                </Button>
-              </div>
-            </>
+            <ScanResultView
+              data={results}
+              onLockCell={handleLockCell}
+              onDownload={handleDownload}
+              downloadLabel={t("cell_scanner.run.download")}
+            />
           ) : (
-            // Idle, or a completed sweep that listed nothing — same panel,
-            // no button: the hero above already carries the "Sweep" action.
             <ScanEmptyState
               title={t("cell_scanner.results.empty_title")}
               body={t("cell_scanner.results.empty_body")}

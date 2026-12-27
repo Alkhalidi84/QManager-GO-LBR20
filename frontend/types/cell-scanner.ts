@@ -12,7 +12,7 @@
 // this file. Nothing in `types/` imports from `components/`.
 // =============================================================================
 
-/** One cell reported by `AT+QSCAN=3,1`, as normalised by `cell_scan_status.sh`. */
+/** One cell reported by `AT+QSCAN=3,1` or enriched `AT+QENG="neighbourcell"`. */
 export interface CellScanResult {
   /** Stable row key assigned by the worker. */
   id: string;
@@ -26,6 +26,14 @@ export interface CellScanResult {
   tac: number;
   /** RSRP in dBm. The worker emits 0 for an unreported reading — see `signalTier`. */
   signalStrength: number;
+  /** Optional RSRQ in dB when reported by the modem. */
+  rsrq?: number | null;
+  /** Optional RSSI in dBm when reported by the modem. */
+  rssi?: number | null;
+  /** Optional SINR in dB when reported by the modem. */
+  sinr?: number | null;
+  /** True when this cell matches the active serving/PCC carrier. */
+  isServing?: boolean;
   mcc: number;
   mnc: number;
   provider: string;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,9 @@ type CellScanItem struct {
 	TAC            int    `json:"tac"`
 	SignalStrength int    `json:"signalStrength"`
 	RSRQ           *int   `json:"rsrq"`
+	RSSI           *int   `json:"rssi,omitempty"`
+	SINR           *int   `json:"sinr,omitempty"`
+	IsServing      bool   `json:"isServing,omitempty"`
 	MCC            int    `json:"mcc"`
 	MNC            int    `json:"mnc"`
 	Provider       string `json:"provider"`
@@ -46,6 +50,171 @@ func NewCellScannerHandler(engine *atengine.Engine) *CellScannerHandler {
 		engine: engine,
 		status: "idle",
 	}
+}
+
+type servingCellInfo struct {
+	NetworkType string
+	MCC         int
+	MNC         int
+	CellID      int
+	PCI         int
+	EARFCN      int
+	Band        int
+	Bandwidth   int
+	TAC         int
+	RSRP        int
+	RSRQ        *int
+	RSSI        *int
+	SINR        *int
+	Valid       bool
+}
+
+type caCarrierInfo struct {
+	EARFCN    int
+	PCI       int
+	Bandwidth int
+	RSRP      int
+	RSRQ      *int
+	RSSI      *int
+	SINR      *int
+	IsPCC     bool
+}
+
+func lteBwCodeToMhz(code string) int {
+	switch strings.TrimSpace(code) {
+	case "0":
+		return 1
+	case "1":
+		return 3
+	case "2":
+		return 5
+	case "3":
+		return 10
+	case "4":
+		return 15
+	case "5":
+		return 20
+	default:
+		return parseBandwidth(code)
+	}
+}
+
+func parseServingCellForScan(raw string) servingCellInfo {
+	for _, l := range strings.Split(raw, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "+QENG:") || !strings.Contains(l, "servingcell") {
+			continue
+		}
+		trimmed := strings.TrimPrefix(l, "+QENG:")
+		parts := strings.Split(trimmed, ",")
+		for i := range parts {
+			parts[i] = strings.Trim(strings.TrimSpace(parts[i]), "\"")
+		}
+		// LTE format:
+		// "servingcell",state,"LTE","FDD"|"TDD",mcc,mnc,cellid,pci,earfcn,band,ul_bw,dl_bw,tac,rsrp,rsrq,rssi,sinr,...
+		if len(parts) < 16 || !strings.EqualFold(parts[2], "LTE") {
+			continue
+		}
+		mcc, _ := strconv.Atoi(parts[4])
+		mnc, _ := strconv.Atoi(parts[5])
+		cellID := parseHexOrDec(parts[6])
+		pci, _ := strconv.Atoi(parts[7])
+		earfcn, _ := strconv.Atoi(parts[8])
+		band, _ := strconv.Atoi(parts[9])
+		bw := lteBwCodeToMhz(parts[11])
+		if bw == 0 {
+			bw = lteBwCodeToMhz(parts[10])
+		}
+		tac := parseHexOrDec(parts[12])
+		rsrp, _ := strconv.Atoi(parts[13])
+
+		var rsrqPtr, rssiPtr, sinrPtr *int
+		if v, err := strconv.Atoi(parts[14]); err == nil {
+			rsrqPtr = &v
+		}
+		if v, err := strconv.Atoi(parts[15]); err == nil {
+			rssiPtr = &v
+		}
+		if len(parts) >= 17 {
+			if v, err := strconv.Atoi(parts[16]); err == nil {
+				sinrPtr = &v
+			}
+		}
+
+		return servingCellInfo{
+			NetworkType: "LTE",
+			MCC:         mcc,
+			MNC:         mnc,
+			CellID:      cellID,
+			PCI:         pci,
+			EARFCN:      earfcn,
+			Band:        band,
+			Bandwidth:   bw,
+			TAC:         tac,
+			RSRP:        rsrp,
+			RSRQ:        rsrqPtr,
+			RSSI:        rssiPtr,
+			SINR:        sinrPtr,
+			Valid:       earfcn > 0 || pci > 0,
+		}
+	}
+	return servingCellInfo{}
+}
+
+func parseCAInfoForScan(raw string) map[string]caCarrierInfo {
+	out := make(map[string]caCarrierInfo)
+	for _, l := range strings.Split(raw, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "+QCAINFO:") {
+			continue
+		}
+		trimmed := strings.TrimPrefix(l, "+QCAINFO:")
+		parts := strings.Split(trimmed, ",")
+		for i := range parts {
+			parts[i] = strings.Trim(strings.TrimSpace(parts[i]), "\"")
+		}
+		// +QCAINFO: "PCC"|"SCC",<earfcn>,<bw_rb>,<band_str>,<state>,<pci>,<rsrp>,<rsrq>,<rssi>,<sinr>
+		if len(parts) < 7 {
+			continue
+		}
+		role := strings.ToUpper(parts[0])
+		earfcn, _ := strconv.Atoi(parts[1])
+		bw := parseBandwidth(parts[2])
+		pci, _ := strconv.Atoi(parts[5])
+		rsrp, _ := strconv.Atoi(parts[6])
+
+		var rsrqPtr, rssiPtr, sinrPtr *int
+		if len(parts) >= 8 {
+			if v, err := strconv.Atoi(parts[7]); err == nil {
+				rsrqPtr = &v
+			}
+		}
+		if len(parts) >= 9 {
+			if v, err := strconv.Atoi(parts[8]); err == nil {
+				rssiPtr = &v
+			}
+		}
+		if len(parts) >= 10 {
+			if v, err := strconv.Atoi(parts[9]); err == nil {
+				sinrPtr = &v
+			}
+		}
+
+		if earfcn > 0 {
+			key := fmt.Sprintf("%d:%d", earfcn, pci)
+			out[key] = caCarrierInfo{
+				EARFCN:    earfcn,
+				PCI:       pci,
+				Bandwidth: bw,
+				RSRP:      rsrp,
+				RSRQ:      rsrqPtr,
+				RSSI:      rssiPtr,
+				SINR:      sinrPtr,
+				IsPCC:     role == "PCC",
+			}
+		}
+	}
+	return out
 }
 
 // StartScan handles POST /api/v1/cellular/scanner/start and /cgi-bin/quecmanager/at_cmd/cell_scan_start.sh
@@ -73,7 +242,7 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		defer cancel()
 
-		// Try QSCAN modes in order: 3,1 (5G+LTE), 2,1 (LTE-only EG18/4G), 1,1, 1, 2
+		// Try QSCAN modes in order: 2,1 (LTE-only EG18/4G), 3,1 (5G+LTE)
 		var res *atengine.Result
 		var err error
 		for _, cmd := range []string{`AT+QSCAN=2,1`, `AT+QSCAN=3,1`} {
@@ -90,7 +259,7 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 			cells = ParseQScanOutput(res.Raw)
 		} else {
 			// Fallback for modems without AT+QSCAN (e.g. Quectel EG18-EA):
-			// query AT+QENG="neighbourcell" and map detected cells into CellScanItem rows.
+			// query AT+QENG="neighbourcell" and enrich with AT+QENG="servingcell" + AT+QCAINFO.
 			nRes, nErr := h.engine.ExecContextWithPriority(ctx, `AT+QENG="neighbourcell"`, atengine.PriorityHigh)
 			if nErr != nil || nRes == nil || !strings.Contains(nRes.Raw, "+QENG:") {
 				scanFailed = true
@@ -99,9 +268,19 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 					errMsg = err.Error()
 				}
 			} else {
+				var serving servingCellInfo
+				if sRes, sErr := h.engine.ExecContextWithPriority(ctx, `AT+QENG="servingcell"`, atengine.PriorityHigh); sErr == nil && sRes != nil {
+					serving = parseServingCellForScan(sRes.Raw)
+				}
+				var caMap map[string]caCarrierInfo
+				if cRes, cErr := h.engine.ExecContextWithPriority(ctx, `AT+QCAINFO`, atengine.PriorityHigh); cErr == nil && cRes != nil {
+					caMap = parseCAInfoForScan(cRes.Raw)
+				}
+
 				nCells := ParseNeighbourCellOutput(nRes.Raw)
+				servingMatched := false
 				for i, nc := range nCells {
-					cells = append(cells, CellScanItem{
+					item := CellScanItem{
 						ID:             fmt.Sprintf("nb-%d-%d-%d", nc.EARFCN, nc.PCI, i),
 						NetworkType:    nc.NetworkType,
 						EARFCN:         nc.EARFCN,
@@ -109,9 +288,87 @@ func (h *CellScannerHandler) StartScan(w http.ResponseWriter, r *http.Request) {
 						Band:           nc.Band,
 						SignalStrength: nc.RSRP,
 						RSRQ:           nc.RSRQ,
+						RSSI:           nc.RSSI,
+						SINR:           nc.SINR,
 						Provider:       nc.CellType,
-					})
+					}
+
+					if serving.Valid && nc.EARFCN == serving.EARFCN && nc.PCI == serving.PCI {
+						servingMatched = true
+						item.IsServing = true
+						item.Provider = "serving"
+						item.CellID = serving.CellID
+						item.TAC = serving.TAC
+						item.Bandwidth = serving.Bandwidth
+						item.MCC = serving.MCC
+						item.MNC = serving.MNC
+						if item.Band <= 0 {
+							item.Band = serving.Band
+						}
+						if item.RSRQ == nil {
+							item.RSRQ = serving.RSRQ
+						}
+						if item.RSSI == nil {
+							item.RSSI = serving.RSSI
+						}
+						if item.SINR == nil {
+							item.SINR = serving.SINR
+						}
+					}
+
+					if caMap != nil {
+						if ca, ok := caMap[fmt.Sprintf("%d:%d", nc.EARFCN, nc.PCI)]; ok {
+							if item.Bandwidth == 0 && ca.Bandwidth > 0 {
+								item.Bandwidth = ca.Bandwidth
+							}
+							if item.SINR == nil && ca.SINR != nil {
+								item.SINR = ca.SINR
+							}
+							if item.MCC == 0 && serving.Valid {
+								item.MCC = serving.MCC
+								item.MNC = serving.MNC
+							}
+							if ca.IsPCC && !item.IsServing {
+								item.IsServing = true
+								item.Provider = "serving"
+							}
+						}
+					}
+
+					cells = append(cells, item)
 				}
+
+				if serving.Valid && !servingMatched {
+					servingItem := CellScanItem{
+						ID:             fmt.Sprintf("srv-%d-%d", serving.EARFCN, serving.PCI),
+						NetworkType:    serving.NetworkType,
+						EARFCN:         serving.EARFCN,
+						PCI:            serving.PCI,
+						Band:           serving.Band,
+						Bandwidth:      serving.Bandwidth,
+						CellID:         serving.CellID,
+						TAC:            serving.TAC,
+						SignalStrength: serving.RSRP,
+						RSRQ:           serving.RSRQ,
+						RSSI:           serving.RSSI,
+						SINR:           serving.SINR,
+						IsServing:      true,
+						MCC:            serving.MCC,
+						MNC:            serving.MNC,
+						Provider:       "serving",
+					}
+					cells = append([]CellScanItem{servingItem}, cells...)
+				}
+
+				sort.SliceStable(cells, func(i, j int) bool {
+					if cells[i].IsServing != cells[j].IsServing {
+						return cells[i].IsServing
+					}
+					if cells[i].SignalStrength != 0 && cells[j].SignalStrength != 0 {
+						return cells[i].SignalStrength > cells[j].SignalStrength
+					}
+					return cells[i].SignalStrength != 0
+				})
 			}
 		}
 
