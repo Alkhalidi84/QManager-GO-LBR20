@@ -5,13 +5,14 @@ import { useTranslation } from "react-i18next";
 import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { bandFrequencyMhz } from "@/lib/band-frequency";
+import { cn } from "@/lib/utils";
 import type {
   NeighbourCellResult,
   NeighbourCellType,
@@ -20,33 +21,9 @@ import type {
 import ScanTable from "../scan-table";
 import ScanTableNote from "../table-note";
 import { NetworkTypeBadge, SignalBadge } from "../signal-badges";
-import { TABLE } from "../shapes";
+import { PILL_QUIET, TABLE, signalTier } from "../shapes";
 import { summariseNeighbours } from "../summaries";
 
-// =============================================================================
-// The neighbour read's columns
-// =============================================================================
-// Definitions only; the shell is `scan-table.tsx`. Three defects the incumbent
-// fork carried are fixed here rather than inherited:
-//
-//   1. RSRQ, RSSI and SINR were FETCHED and written to the CSV export, but no
-//      column displayed them. They were downloadable and invisible — the one
-//      thing a neighbour read is actually for, available only by opening a
-//      spreadsheet. They are columns now, folded away on narrow widths.
-//   2. The text filter was bound to `cellType`, whose entire domain is three
-//      values the user cannot type. It is bound to the channel now.
-//   3. `cellType` rendered raw as `intra` / `inter` / `nr5g`.
-//
-// THE MACHINE-VOICE SPLIT IS PER COLUMN. Channel and PCI are identifiers that
-// hold steady until something reconfigures them, so they take `TABLE.IDENT`
-// (mono). RSRP, RSRQ, RSSI and SINR are READINGS, so they take `TABLE.FIGURE` —
-// the interface font with tabular figures.
-// =============================================================================
-
-/**
- * The measurements fold away first. They are the columns a reader can recover
- * from the CSV export, and the identity columns are what makes a row findable.
- */
 export const NEIGHBOUR_NARROW_HIDDEN: VisibilityState = {
   rsrq: false,
   rssi: false,
@@ -54,31 +31,94 @@ export const NEIGHBOUR_NARROW_HIDDEN: VisibilityState = {
   cellType: false,
 };
 
-/** `intra` / `inter` / `nr5g` -> its copy key, spelled out as LITERALS so
- *  `i18n:check` can see every one of them. An interpolated stem is invisible to
- *  it, and a key it cannot see is a key nothing will ever report as missing.
- *  Exported: `neighbour-scanner.tsx`'s summary tiles key off the same map. */
 export const CELL_TYPE_KEY: Record<NeighbourCellType, string> = {
   intra: "cell_scanner.neighbour.cell_type.intra",
   inter: "cell_scanner.neighbour.cell_type.inter",
   nr5g: "cell_scanner.neighbour.cell_type.nr5g",
 };
 
-/** See the note on `CellScanColumnCopy` — a type alias, not an interface, so it
- *  satisfies the shell's `Record<string, string>` column-label map. */
 export type NeighbourColumnCopy = {
   networkType: string;
   cellType: string;
+  band: string;
   frequency: string;
   pci: string;
-  signalStrength: string;
   rsrq: string;
   rssi: string;
   sinr: string;
+  signalStrength: string;
 };
 
-/** An unreported value. The workers emit 0 for channel/PCI/RSRP and null for the
- *  rest, so both funnel to one mark rather than rendering a real-looking `0`. */
+/** Resolve LTE band from EARFCN if backend omitted `band`. */
+export function resolveNeighbourBand(row: NeighbourCellResult): number {
+  if (row.band && row.band > 0) return row.band;
+  const e = row.frequency;
+  if (!e || row.networkType.toUpperCase().startsWith("NR")) return 0;
+  if (e >= 0 && e <= 599) return 1;
+  if (e >= 600 && e <= 1199) return 2;
+  if (e >= 1200 && e <= 1949) return 3;
+  if (e >= 1950 && e <= 2399) return 4;
+  if (e >= 2400 && e <= 2649) return 5;
+  if (e >= 2750 && e <= 3449) return 7;
+  if (e >= 3450 && e <= 3799) return 8;
+  if (e >= 6150 && e <= 6449) return 20;
+  if (e >= 9210 && e <= 9659) return 28;
+  if (e >= 9920 && e <= 10359) return 32;
+  if (e >= 37750 && e <= 38249) return 38;
+  if (e >= 38650 && e <= 39649) return 40;
+  if (e >= 39650 && e <= 41589) return 41;
+  return 0;
+}
+
+function bandPillClasses(band: number): string {
+  switch (band) {
+    case 3:
+      return "border-[#06B6D4]/45 bg-[#06B6D4]/14 text-[#67E8F9]";
+    case 41:
+      return "border-[#A855F7]/45 bg-[#7C3AED]/18 text-[#DDD6FE]";
+    case 1:
+      return "border-[#3B82F6]/45 bg-[#3B82F6]/16 text-[#93C5FD]";
+    case 7:
+    case 38:
+    case 40:
+      return "border-[#10B981]/45 bg-[#10B981]/14 text-[#6EE7B7]";
+    default:
+      return "border-white/15 bg-white/6 text-slate-200";
+  }
+}
+
+function MiniSignalBars({ rsrp }: { rsrp: number }) {
+  const tier = signalTier(rsrp);
+  const litCount =
+    tier === "good" ? (rsrp >= -78 ? 4 : 3) : tier === "fair" ? 2 : tier === "poor" ? 1 : 0;
+  const barColor =
+    tier === "good"
+      ? "bg-[#22C55E] shadow-[0_0_6px_rgba(34,197,94,0.7)]"
+      : tier === "fair"
+        ? "bg-[#F59E0B] shadow-[0_0_6px_rgba(245,158,11,0.65)]"
+        : tier === "poor"
+          ? "bg-[#EF4444]"
+          : "bg-slate-600";
+
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-4 items-end gap-[2.5px] pb-[1px]"
+    >
+      {[5, 8, 11, 14].map((h, i) => (
+        <span
+          key={h}
+          style={{ height: `${h}px` }}
+          className={cn(
+            "w-[3px] rounded-full transition-colors",
+            i < litCount ? barColor : "bg-slate-700/70",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
 function Unreported({ label }: { label: string }) {
   return (
     <span className="text-on-surface-variant" aria-label={label}>
@@ -90,11 +130,9 @@ function Unreported({ label }: { label: string }) {
 export function createNeighbourColumns(
   copy: NeighbourColumnCopy,
   labels: {
-    rowMenu: string;
     lockCell: string;
     lockUnavailable: string;
     unreported: string;
-    cellType: (value: NeighbourCellType) => string;
   },
   format: { signal: (value: number) => string; decibel: (value: number) => string },
   onLockCell?: (cell: NeighbourCellResult) => void,
@@ -108,10 +146,57 @@ export function createNeighbourColumns(
     {
       accessorKey: "cellType",
       header: () => <span>{copy.cellType}</span>,
-      cell: ({ row }) => <span>{labels.cellType(row.original.cellType)}</span>,
+      cell: ({ row }) => {
+        const ct = row.original.cellType;
+        if (ct === "intra") {
+          return (
+            <span className="inline-flex items-center rounded-full border border-[#8B5CF6]/45 bg-[#7C3AED]/16 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#DDD6FE]">
+              Intra
+            </span>
+          );
+        }
+        if (ct === "inter") {
+          return (
+            <span className="inline-flex items-center rounded-full border border-[#3B82F6]/40 bg-[#3B82F6]/14 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#93C5FD]">
+              Inter
+            </span>
+          );
+        }
+        return (
+          <span className="inline-flex items-center rounded-full border border-[#10B981]/45 bg-[#10B981]/14 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#6EE7B7]">
+            5G NR
+          </span>
+        );
+      },
+    },
+    {
+      id: "band",
+      header: () => <span>{copy.band}</span>,
+      cell: ({ row }) => {
+        const band = resolveNeighbourBand(row.original);
+        if (!band) return <Unreported label={labels.unreported} />;
+        const isNr = row.original.networkType.toUpperCase().startsWith("NR");
+        const bandTag = `${isNr ? "n" : "B"}${band}`;
+        const freq = bandFrequencyMhz(isNr ? "NR" : "LTE", bandTag);
+        return (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11.5px] font-semibold whitespace-nowrap",
+              bandPillClasses(band),
+            )}
+          >
+            <span>{bandTag}</span>
+            {freq !== null ? (
+              <span className="opacity-75">· {freq} MHz</span>
+            ) : null}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "frequency",
+      filterFn: (row, columnId, filterValue) =>
+        String(row.getValue(columnId) ?? "").includes(String(filterValue ?? "").trim()),
       header: ({ column }) => (
         <Button
           type="button"
@@ -141,33 +226,6 @@ export function createNeighbourColumns(
         ),
     },
     {
-      accessorKey: "signalStrength",
-      header: ({ column }) => (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          {copy.signalStrength}
-          <MaterialSymbol name="unfold_more" size={16} />
-        </Button>
-      ),
-      cell: ({ row }) => (
-        <span className="flex items-center gap-2">
-          {/* `signalTier` maps 0 to the `none` tier, so an unmeasured port shows
-              a muted "No data" chip rather than the destructive "Bad" the
-              incumbent rendered — a verdict where there was no reading. */}
-          <SignalBadge strength={row.original.signalStrength} />
-          {row.original.signalStrength !== 0 ? (
-            <span className={TABLE.FIGURE}>
-              {format.signal(row.original.signalStrength)}
-            </span>
-          ) : null}
-        </span>
-      ),
-    },
-    {
       accessorKey: "rsrq",
       header: () => <span>{copy.rsrq}</span>,
       cell: ({ row }) =>
@@ -182,10 +240,6 @@ export function createNeighbourColumns(
     {
       accessorKey: "rssi",
       header: () => <span>{copy.rssi}</span>,
-      // RSSI is dBm, where RSRQ and SINR are dB — so this one takes the signal
-      // formatter, not the decibel one. Also: NR5G rows never carry RSSI, the
-      // worker leaves the field empty by design, so a null here is an absence
-      // rather than a fault.
       cell: ({ row }) =>
         row.original.rssi === null ? (
           <Unreported label={labels.unreported} />
@@ -211,45 +265,61 @@ export function createNeighbourColumns(
         ),
     },
     {
+      accessorKey: "signalStrength",
+      header: ({ column }) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          {copy.signalStrength}
+          <MaterialSymbol name="unfold_more" size={16} />
+        </Button>
+      ),
+      cell: ({ row }) => (
+        <span className="flex items-center gap-2">
+          <MiniSignalBars rsrp={row.original.signalStrength} />
+          <SignalBadge strength={row.original.signalStrength} />
+          {row.original.signalStrength !== 0 ? (
+            <span className={cn(TABLE.FIGURE, "font-semibold")}>
+              {format.signal(row.original.signalStrength)}
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
       id: "actions",
-      header: () => null,
+      header: () => <span className="block text-right">Lock</span>,
       enableHiding: false,
       cell: ({ row }) => {
-        // Only LTE neighbours are lockable: `tower/lock.sh`'s NR branch needs a
-        // band and an SCS, and a neighbour report carries neither.
         const lockable =
           row.original.networkType.toUpperCase().startsWith("LTE") &&
           row.original.pci !== 0 &&
           row.original.frequency !== 0;
 
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-on-surface-variant data-[state=open]:bg-surface-container-high rounded-pill"
-                aria-label={labels.rowMenu}
-              >
-                <MaterialSymbol name="more_vert" size={16} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              {/* The incumbent SUPPRESSED this row entirely for non-LTE cells.
-                  A control that cannot work explains itself rather than
-                  vanishing — an absent affordance leaves the reader to infer
-                  the rule, which is the one thing the product's honesty
-                  principle rules out. */}
-              <DropdownMenuItem
-                disabled={!lockable}
-                onClick={() => onLockCell?.(row.original)}
-              >
-                <MaterialSymbol name="lock" size={16} />
+          <div className="flex justify-end">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  disabled={!lockable}
+                  onClick={() => onLockCell?.(row.original)}
+                  aria-label={lockable ? labels.lockCell : labels.lockUnavailable}
+                  className="size-8 rounded-lg border-white/12 bg-white/[0.04] text-slate-300 transition hover:border-[#06B6D4]/60 hover:bg-[#06B6D4]/18 hover:text-white disabled:opacity-35"
+                >
+                  <MaterialSymbol name="lock" size={15} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
                 {lockable ? labels.lockCell : labels.lockUnavailable}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </TooltipContent>
+            </Tooltip>
+          </div>
         );
       },
     },
@@ -259,24 +329,67 @@ export function createNeighbourColumns(
 export interface NeighbourScanResultViewProps {
   data: NeighbourCellResult[];
   onLockCell?: (cell: NeighbourCellResult) => void;
+  onDownload?: () => void;
+  downloadLabel?: string;
 }
 
 export function NeighbourScanResultView({
   data,
   onLockCell,
+  onDownload,
+  downloadLabel,
 }: NeighbourScanResultViewProps) {
   const { t } = useTranslation("cellular");
+  const [selectedBand, setSelectedBand] = React.useState<number | null>(null);
+
+  const uniqueBands = React.useMemo(() => {
+    const set = new Set<number>();
+    for (const row of data) {
+      const b = resolveNeighbourBand(row);
+      if (b > 0) set.add(b);
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }, [data]);
+
+  React.useEffect(() => {
+    if (selectedBand !== null && !uniqueBands.includes(selectedBand)) {
+      setSelectedBand(null);
+    }
+  }, [uniqueBands, selectedBand]);
+
+  const filteredData = React.useMemo(
+    () =>
+      selectedBand === null
+        ? data
+        : data.filter((row) => resolveNeighbourBand(row) === selectedBand),
+    [data, selectedBand],
+  );
+
+  const defaultHidden = React.useMemo<VisibilityState>(() => {
+    const hidden: VisibilityState = {};
+    if (data.every((r) => r.sinr === null || r.sinr === undefined)) {
+      hidden.sinr = false;
+    }
+    if (data.every((r) => r.rssi === null || r.rssi === undefined)) {
+      hidden.rssi = false;
+    }
+    if (data.every((r) => r.rsrq === null || r.rsrq === undefined)) {
+      hidden.rsrq = false;
+    }
+    return hidden;
+  }, [data]);
 
   const columnCopy: NeighbourColumnCopy = React.useMemo(
     () => ({
       networkType: t("cell_scanner.columns.network"),
       cellType: t("cell_scanner.neighbour.columns.cell_type"),
+      band: t("cell_scanner.columns.band"),
       frequency: t("cell_scanner.neighbour.columns.frequency"),
       pci: t("cell_scanner.columns.pci"),
-      signalStrength: t("cell_scanner.columns.signal"),
       rsrq: t("cell_scanner.neighbour.columns.rsrq"),
       rssi: t("cell_scanner.neighbour.columns.rssi"),
       sinr: t("cell_scanner.neighbour.columns.sinr"),
+      signalStrength: t("cell_scanner.columns.signal"),
     }),
     [t],
   );
@@ -286,11 +399,9 @@ export function NeighbourScanResultView({
       createNeighbourColumns(
         columnCopy,
         {
-          rowMenu: t("cell_scanner.a11y.row_menu"),
           lockCell: t("cell_scanner.actions.lock_cell"),
           lockUnavailable: t("cell_scanner.neighbour.actions.lock_lte_only"),
           unreported: t("cell_scanner.neighbour.cells.unreported"),
-          cellType: (value) => t(CELL_TYPE_KEY[value]),
         },
         {
           signal: (value) => t("cell_scanner.cells.signal", { value }),
@@ -301,25 +412,72 @@ export function NeighbourScanResultView({
     [columnCopy, onLockCell, t],
   );
 
-  // Measured versus channel-only, over the WHOLE read — not over what the
-  // channel filter left. This is the only count on the surface now (the pager's
-  // "N cells" was removed on 2026-08-14), so it counts the read, not the view.
   const tally = React.useMemo(() => {
-    const summary = summariseNeighbours(data);
-    return [
+    const summary = summariseNeighbours(filteredData);
+    const items = [
       t("cell_scanner.results.tally_rows", { count: summary.total }),
       t("cell_scanner.neighbour.results.tally_measured", {
         count: summary.measured,
       }),
-      t("cell_scanner.neighbour.results.tally_channel_only", {
-        count: summary.channelOnly,
-      }),
     ];
-  }, [data, t]);
+    if (summary.channelOnly > 0) {
+      items.push(
+        t("cell_scanner.neighbour.results.tally_channel_only", {
+          count: summary.channelOnly,
+        }),
+      );
+    }
+    return items;
+  }, [filteredData, t]);
+
+  const bandFilterPills =
+    uniqueBands.length > 1 ? (
+      <>
+        <button
+          type="button"
+          onClick={() => setSelectedBand(null)}
+          className={cn(
+            "cursor-pointer rounded-pill border px-3 py-1 font-mono text-xs font-semibold transition",
+            selectedBand === null
+              ? "border-[#7C3AED]/70 bg-gradient-to-r from-[#7C3AED]/85 to-[#3B82F6]/85 text-white shadow-[0_0_14px_rgba(124,58,237,0.35)]"
+              : "border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/25 hover:text-white",
+          )}
+        >
+          All
+        </button>
+        {uniqueBands.map((band) => (
+          <button
+            key={band}
+            type="button"
+            onClick={() => setSelectedBand(band === selectedBand ? null : band)}
+            className={cn(
+              "cursor-pointer rounded-pill border px-3 py-1 font-mono text-xs font-semibold transition",
+              selectedBand === band
+                ? "border-[#06B6D4]/75 bg-[#06B6D4]/22 text-[#A5F3FC] shadow-[0_0_12px_rgba(6,182,212,0.28)]"
+                : "border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/25 hover:text-white",
+            )}
+          >
+            B{band}
+          </button>
+        ))}
+      </>
+    ) : null;
+
+  const downloadButton = onDownload ? (
+    <Button
+      type="button"
+      variant="tonal-neutral"
+      className={PILL_QUIET}
+      onClick={onDownload}
+    >
+      <MaterialSymbol name="download" size={16} />
+      {downloadLabel || t("cell_scanner.run.download")}
+    </Button>
+  ) : null;
 
   return (
     <ScanTable
-      data={data}
+      data={filteredData}
       columns={columns}
       footer={
         <ScanTableNote
@@ -329,12 +487,11 @@ export function NeighbourScanResultView({
         />
       }
       columnLabels={columnCopy}
-      // Bound to the channel, not `cellType`. The incumbent filtered on a column
-      // whose whole domain is three words the reader cannot guess; the channel is
-      // how the rest of the product (band locking, frequency locking) reasons
-      // about a cell.
       filterColumnId="frequency"
       narrowHidden={NEIGHBOUR_NARROW_HIDDEN}
+      defaultHidden={defaultHidden}
+      toolbarMiddle={bandFilterPills}
+      toolbarRight={downloadButton}
       labels={{
         filterPlaceholder: t(
           "cell_scanner.neighbour.results.filter_placeholder",
@@ -345,10 +502,6 @@ export function NeighbourScanResultView({
         noMatchTitle: t("cell_scanner.results.no_match_title"),
         noMatchBody: t("cell_scanner.results.no_match_body"),
       }}
-      // NO `countLabel`, deliberately (2026-08-14). The footer note directly
-      // above already tallies this read three ways, and a fourth line reading
-      // "10 cells" under it was the same count in a different noun. The sweep
-      // route keeps its count — see `ScanTableProps.countLabel`.
     />
   );
 }

@@ -10,22 +10,23 @@ import { MaterialSymbol } from "@/components/ui/material-symbol";
 import { useCellScanner } from "@/hooks/use-cell-scanner";
 import { downloadCSV } from "@/lib/download-csv";
 import { staggerItem } from "@/lib/motion";
-import { cn } from "@/lib/utils";
 import type { CellScanResult } from "@/types/cell-scanner";
 
 import LockCellDialog, { type LockCellTarget } from "./lock-cell-dialog";
 import RunHero from "./run-hero";
-import RunSummary, { type SummaryTile, type SummaryVerdict } from "./run-summary";
+import RunSummary, {
+  type SummaryAccent,
+  type SummaryTile,
+  type SummaryVerdict,
+} from "./run-summary";
 import ScanResultView from "./scan-result";
 import { ScanEmptyState, ScanErrorState } from "./scan-states";
 import { ScannerSkeleton } from "./scanner-skeleton";
 import SiblingRouteLink from "./sibling-link";
 import {
   PILL_ACTION,
-  POSTURE_GLYPH,
   RESULTS_CARD,
   SECTION_HEAD,
-  SUMMARY,
   runPosture,
   type SignalTier,
 } from "./shapes";
@@ -98,12 +99,47 @@ const SIGNAL_LABEL_KEY: Record<SignalTier, string> = {
   none: "cell_scanner.signal.none",
 };
 
-function formatGroupLabel(provider: string, fallback: string): string {
+function groupOrderRank(provider: string): number {
   const lower = (provider || "").trim().toLowerCase();
-  if (lower === "serving") return "Serving";
-  if (lower === "intra") return "Intra-Freq";
-  if (lower === "inter") return "Inter-Freq";
-  return provider || fallback;
+  if (lower === "serving") return 0;
+  if (lower === "intra") return 1;
+  if (lower === "inter") return 2;
+  return 3;
+}
+
+function groupMeta(
+  provider: string,
+  fallback: string,
+  isStrongest: boolean,
+): {
+  label: string;
+  accent: SummaryAccent;
+  tag?: string;
+  tagDot?: boolean;
+} {
+  const lower = (provider || "").trim().toLowerCase();
+  if (lower === "serving") {
+    return { label: "Serving", accent: "emerald", tag: "Active", tagDot: true };
+  }
+  if (lower === "intra") {
+    return {
+      label: "Intra-Freq",
+      accent: "blue",
+      tag: isStrongest ? "Strongest" : "Same freq",
+    };
+  }
+  if (lower === "inter") {
+    return {
+      label: "Inter-Freq",
+      accent: "violet",
+      tag: isStrongest ? "Strongest" : "Other freqs",
+    };
+  }
+  return {
+    label: provider || fallback,
+    accent: isStrongest ? "emerald" : "violet",
+    tag: isStrongest ? "Strongest" : undefined,
+  };
 }
 
 export function FullScanner() {
@@ -138,66 +174,89 @@ export function FullScanner() {
   }, [results]);
 
   const copy = POSTURE_COPY[posture];
-
-  const totalCellsTile = hasResults ? (
-    <div
-      className={cn(
-        SUMMARY.TILE,
-        "relative overflow-hidden border border-[#06B6D4]/30 bg-[#111722]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_26px_-18px_rgba(2,6,23,0.85)]",
-      )}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#06B6D4] via-[#3B82F6] to-[#7C3AED] opacity-90"
-      />
-      <span className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-[#22D3EE]/35 bg-[#06B6D4]/14 text-[#38BDF8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-        <MaterialSymbol
-          name={POSTURE_GLYPH.complete.glyph}
-          size={24}
-          filled={POSTURE_GLYPH.complete.filled}
-        />
-      </span>
-      <div className={SUMMARY.COPY}>
-        <span className={SUMMARY.LABEL}>
-          {t("cell_scanner.run.summary_total_cells")}
-        </span>
-        <span className={SUMMARY.DETAILS}>
-          <span className={cn(SUMMARY.DETAIL_FIGURE, "font-semibold text-foreground")}>
-            {t("cell_scanner.results.count", { count: results.length })}
-          </span>
-        </span>
-      </div>
-    </div>
-  ) : null;
-
   const summary = React.useMemo(() => summariseSweep(results), [results]);
 
+  const allBands = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of results) {
+      if (r.band > 0) {
+        const prefix = r.networkType.toUpperCase().startsWith("NR") ? "n" : "B";
+        set.add(`${prefix}${r.band}`);
+      }
+    }
+    return Array.from(set).sort((a, b) => {
+      const na = parseInt(a.slice(1), 10) || 0;
+      const nb = parseInt(b.slice(1), 10) || 0;
+      return na - nb;
+    });
+  }, [results]);
+
   const summaryTiles = React.useMemo<SummaryTile[]>(() => {
-    const tiles: SummaryTile[] = summary.groups.map((group) => ({
-      id: group.provider || "__unnamed",
-      label: formatGroupLabel(
+    if (!hasResults) return [];
+
+    // Identify best overall measured signal across groups
+    let bestOverall: number | null = null;
+    for (const g of summary.groups) {
+      if (g.best !== null && (bestOverall === null || g.best > bestOverall)) {
+        bestOverall = g.best;
+      }
+    }
+
+    const bestTier: SignalTier =
+      summary.tiers.good > 0
+        ? "good"
+        : summary.tiers.fair > 0
+          ? "fair"
+          : summary.tiers.poor > 0
+            ? "poor"
+            : "none";
+
+    // Card 1: Total Cells (cyan left accent)
+    const tiles: SummaryTile[] = [
+      {
+        id: "__total",
+        label: t("cell_scanner.run.summary_total_cells"),
+        tier: bestTier,
+        tierLabel: t(SIGNAL_LABEL_KEY[bestTier]),
+        count: results.length,
+        bands: allBands.slice(0, 4),
+        tag:
+          allBands.length > 0
+            ? `${allBands.length} ${allBands.length === 1 ? "Band" : "Bands"}`
+            : undefined,
+        accent: "cyan",
+        details: [],
+      },
+    ];
+
+    // Remaining cards sorted logically: Serving -> Intra-Freq -> Inter-Freq
+    const orderedGroups = [...summary.groups].sort(
+      (a, b) => groupOrderRank(a.provider) - groupOrderRank(b.provider),
+    );
+
+    for (const group of orderedGroups) {
+      const isStrongest =
+        bestOverall !== null && group.best !== null && group.best === bestOverall;
+      const meta = groupMeta(
         group.provider,
         t("cell_scanner.run.summary_provider_unknown"),
-      ),
-      tier: group.tier,
-      tierLabel: t(SIGNAL_LABEL_KEY[group.tier]),
-      details: [
-        {
-          text: t("cell_scanner.results.count", { count: group.cells }),
-          voice: "figure" as const,
-        },
-        ...(group.bands.length > 0
-          ? [{ text: group.bands.join(" "), voice: "ident" as const }]
-          : []),
-        {
-          text:
-            group.best === null
-              ? t("cell_scanner.run.summary_no_reading")
-              : t("cell_scanner.run.summary_best", { value: group.best }),
-          voice: "figure" as const,
-        },
-      ],
-    }));
+        isStrongest,
+      );
+
+      tiles.push({
+        id: group.provider || "__unnamed",
+        label: meta.label,
+        tier: group.tier,
+        tierLabel: t(SIGNAL_LABEL_KEY[group.tier]),
+        count: group.cells,
+        bestDbm: group.best,
+        bands: group.bands.slice(0, 3),
+        tag: meta.tag,
+        tagDot: meta.tagDot,
+        accent: meta.accent,
+        details: [],
+      });
+    }
 
     if (summary.overflowProviders > 0) {
       tiles.push({
@@ -207,19 +266,14 @@ export function FullScanner() {
         }),
         tier: summary.overflowTier,
         tierLabel: t(SIGNAL_LABEL_KEY[summary.overflowTier]),
-        details: [
-          {
-            text: t("cell_scanner.results.count", {
-              count: summary.overflowCells,
-            }),
-            voice: "figure" as const,
-          },
-        ],
+        count: summary.overflowCells,
+        accent: "violet",
+        details: [],
       });
     }
 
     return tiles;
-  }, [summary, t]);
+  }, [hasResults, results.length, allBands, summary, t]);
 
   const verdict = React.useMemo<SummaryVerdict | null>(() => {
     if (results.length === 0) return null;
@@ -255,6 +309,7 @@ export function FullScanner() {
           posture={posture}
           title={t("cell_scanner.run.title")}
           description={t("cell_scanner.run.description")}
+          headerIcon="radar"
           link={
             <SiblingRouteLink
               href={NEIGHBOUR_ROUTE}
@@ -278,7 +333,6 @@ export function FullScanner() {
                 tiles={summaryTiles}
                 verdict={verdict}
                 emptyText={t("cell_scanner.run.summary_empty")}
-                leading={totalCellsTile}
               />
             ) : null
           }

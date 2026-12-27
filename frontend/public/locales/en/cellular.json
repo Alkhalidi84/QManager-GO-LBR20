@@ -492,25 +492,25 @@
     "calculator": {
       "page": {
         "title": "Frequency Calculator",
-        "description": "Convert an EARFCN or NR-ARFCN into its frequency and operating band, for LTE and 5G NR.",
+        "description": "Convert a 4G LTE EARFCN channel into its exact frequency and operating band.",
         "sibling": "Cell Scanner"
       },
       "form": {
-        "title": "E/ARFCN Calculator",
-        "description": "Enter a channel number to get its frequency and band.",
+        "title": "EARFCN Calculator",
+        "description": "Convert a 4G LTE EARFCN channel into its exact frequency and operating band.",
         "mode_auto": "Auto",
         "mode_lte": "LTE",
         "mode_nr": "NR",
         "label_auto": "E/ARFCN value",
-        "label_lte": "E-ARFCN",
+        "label_lte": "LTE EARFCN Channel",
         "label_nr": "NR-ARFCN",
-        "placeholder": "Enter channel number",
+        "placeholder": "Enter LTE EARFCN (e.g. 500, 1300, 39940)",
         "submit": "Calculate"
       },
       "error": {
         "empty": "Enter a channel number first — the field is empty.",
         "not_a_number": "That is not a number. Enter a whole channel number, such as 1850.",
-        "no_band": "No band matches {{value}}. Check the number, or pick LTE or NR instead of Auto.",
+        "no_band": "No LTE band matches EARFCN {{value}}. Check the channel number and try again.",
         "unexpected": "The calculation failed: {{message}}. Check the value and try again.",
         "negative": "Channel numbers start at 0. Enter a positive value.",
         "auto_gap": "Auto can't place {{value}} — nothing is defined between {{low}} and {{high}}. Pick LTE or NR to calculate it anyway."
@@ -565,8 +565,8 @@
         "delete_entry": "Delete this history entry"
       },
       "readout": {
-        "idle_title": "No channel yet",
-        "idle_body": "Enter an EARFCN or NR-ARFCN and its frequency appears here, with every band that can carry it.",
+        "idle_title": "Ready to calculate",
+        "idle_body": "Enter an LTE EARFCN or pick a quick preset to inspect its frequency and band.",
         "failed_title": "Nothing to show",
         "failed_body": "Fix the channel number and calculate again.",
         "channel_lte": "EARFCN {{value}}",

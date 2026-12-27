@@ -9,14 +9,13 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { staggerItem } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 import { ScanEmptyState } from "../scan-states";
 import {
   CALC_HERO,
   FORM,
-  HERO_SPLIT,
   PILL_ACTION,
   PILL_QUIET,
   RESULTS_CARD,
@@ -26,14 +25,11 @@ import { SiblingRouteLink } from "../sibling-link";
 import { BAND_LABEL_KEY, BandTiles } from "./band-tiles";
 import {
   type CalcError,
-  type CalcMode,
   type CalculationResult,
   type HistoryEntry,
   HISTORY_LIMIT,
   LTE_SPEC,
   MAX_LTE_EARFCN,
-  MIN_NR_ARFCN,
-  NR_SPEC,
   calculateFrequency,
   readHistory,
   toHistoryEntry,
@@ -42,50 +38,21 @@ import {
 import { CalcReadout, type ReadoutState } from "./calc-readout";
 import { HistoryList } from "./history-list";
 
-// =============================================================================
-// Frequency Calculator — the anchor, its bands, and its history
-// =============================================================================
-// THIS FILE USED TO ARGUE AGAINST ITS OWN ANCHOR, and the argument is worth
-// leaving on the record because it was half right. It said a `rounded-hero`
-// radius here would be "a promise of importance the page cannot keep", on the
-// grounds that the family's heroes are RUN heroes and nothing here runs. True
-// about runs, wrong about heroes: what an anchor promises is that one object is
-// the thing the reader came for. On this page that is unambiguous — you came to
-// turn a channel number into a frequency. Two peer cards claimed the converter
-// and its own history were equally important, which is the single thing this
-// page is certain they are not.
-//
-// The anchor therefore takes `CALC_HERO` (which IS `RUN_HERO`, deliberately the
-// same object) and `HERO_SPLIT`, and none of the run vocabulary: no posture, no
-// elapsed clock, no spinner, and no cost statement, because nothing is spent.
-// `shapes.ts` carries the long form of that decision.
-//
-// THREE CARDS, AND THE MIDDLE ONE NEVER DISAPPEARS. The bands card is present
-// before the first calculation, carrying an empty state, exactly as the sweep's
-// results card is. A card that pops into existence on the first result shifts
-// everything below it and makes the page feel like it is assembling itself; a
-// card that is always there simply fills in.
-// =============================================================================
-
-const MODE_LABEL_KEY = {
-  auto: "cell_scanner.calculator.form.label_auto",
-  lte: "cell_scanner.calculator.form.label_lte",
-  nr: "cell_scanner.calculator.form.label_nr",
-} as const satisfies Record<CalcMode, string>;
-
 const ERROR_KEY = {
   empty: "cell_scanner.calculator.error.empty",
   not_a_number: "cell_scanner.calculator.error.not_a_number",
   negative: "cell_scanner.calculator.error.negative",
-  auto_gap: "cell_scanner.calculator.error.auto_gap",
+  auto_gap: "cell_scanner.calculator.error.no_band",
   no_band: "cell_scanner.calculator.error.no_band",
   unexpected: "cell_scanner.calculator.error.unexpected",
 } as const;
 
-const CHANNEL_READOUT_KEY = {
-  LTE: "cell_scanner.calculator.readout.channel_lte",
-  NR: "cell_scanner.calculator.readout.channel_nr",
-} as const;
+const LTE_QUICK_PRESETS = [
+  { label: "B1 · 500", earfcn: "500" },
+  { label: "B3 · 1300", earfcn: "1300" },
+  { label: "B7 · 3100", earfcn: "3100" },
+  { label: "B41 · 39940", earfcn: "39940" },
+] as const;
 
 const FrequencyCalculator = () => {
   const { t } = useTranslation("cellular");
@@ -93,16 +60,10 @@ const FrequencyCalculator = () => {
   const [channel, setChannel] = React.useState("");
   const [result, setResult] = React.useState<CalculationResult | null>(null);
   const [error, setError] = React.useState<CalcError | null>(null);
-  const [mode, setMode] = React.useState<CalcMode>("auto");
   const [history, setHistory] = React.useState<HistoryEntry[]>([]);
 
-  // The saved history is read AFTER mount, not in a lazy `useState` initialiser.
-  // The initialiser runs during render, which on a statically exported page means
-  // the server produces an empty list and the client's first render produces ten
-  // rows — a hydration mismatch React resolves by throwing the server's markup
-  // away. Seeding empty and filling in an effect costs one paint and is correct.
   React.useEffect(() => {
-    const saved = readHistory();
+    const saved = readHistory().filter((entry) => entry.networkType === "LTE");
     if (saved.length > 0) setHistory(saved);
   }, []);
 
@@ -110,62 +71,44 @@ const FrequencyCalculator = () => {
     writeHistory(history);
   }, [history]);
 
-  /**
-   * Run the calculation and put the surface into one consistent state.
-   *
-   * `record` is what separates an ASKED-FOR calculation from a re-derivation.
-   * Pressing Calculate or Enter is a request and lands in the history; switching
-   * the mode tab re-answers a question already on screen and does not, or ten
-   * tab presses would bury the ten calculations the reader actually made.
-   */
-  const run = React.useCallback(
-    (value: string, nextMode: CalcMode, record: boolean) => {
-      try {
-        const outcome = calculateFrequency(value, nextMode === "auto" ? null : nextMode);
+  const run = React.useCallback((value: string, record: boolean) => {
+    try {
+      const outcome = calculateFrequency(value, "lte");
 
-        if ("code" in outcome) {
-          setError(outcome);
-          setResult(null);
-          return;
-        }
-
-        setResult(outcome);
-        setError(null);
-
-        if (record) {
-          const entry = toHistoryEntry(
-            outcome,
-            new Date().toISOString(),
-            `${Date.now()}`,
-          );
-          setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT));
-        }
-      } catch (err) {
-        setError({
-          code: "unexpected",
-          detail: err instanceof Error ? err.message : String(err),
-        });
+      if ("code" in outcome) {
+        setError(outcome);
         setResult(null);
+        return;
       }
-    },
-    [],
-  );
 
-  const handleModeChange = (next: CalcMode) => {
-    setMode(next);
-    // Only re-answer a question already on screen. With nothing resolved yet the
-    // tab is just a preference for the next calculation, and raising an error
-    // for an empty field the user has not submitted would be scolding them for
-    // reading the options.
-    if (result || error) run(channel, next, false);
-  };
+      setResult(outcome);
+      setError(null);
+
+      if (record) {
+        const entry = toHistoryEntry(
+          outcome,
+          new Date().toISOString(),
+          `${Date.now()}`,
+        );
+        setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT));
+      }
+    } catch (err) {
+      setError({
+        code: "unexpected",
+        detail: err instanceof Error ? err.message : String(err),
+      });
+      setResult(null);
+    }
+  }, []);
 
   const handleChannelChange = (value: string) => {
     setChannel(value);
-    // Typing is the recovery. Leaving the strip up — and `aria-invalid` on —
-    // while the reader corrects the value makes the field claim the new input is
-    // wrong before anything has looked at it.
     if (error) setError(null);
+  };
+
+  const handlePresetClick = (earfcn: string) => {
+    setChannel(earfcn);
+    run(earfcn, true);
   };
 
   const errorText = error
@@ -173,7 +116,7 @@ const FrequencyCalculator = () => {
         value: channel,
         message: error.detail ?? "",
         low: MAX_LTE_EARFCN + 1,
-        high: MIN_NR_ARFCN - 1,
+        high: MAX_LTE_EARFCN,
       })
     : null;
 
@@ -181,19 +124,25 @@ const FrequencyCalculator = () => {
     if (error) return { kind: "failed" };
     if (!result) return { kind: "idle" };
 
-    const single = result.bands.length === 1 ? result.bands[0] : null;
+    const primary = result.bands[0] ?? null;
+    const single = result.bands.length === 1 ? primary : null;
 
     return {
       kind: "result",
-      networkType: result.networkType,
       figure: result.frequency,
       unit: t("cell_scanner.calculator.units.mhz_short"),
-      channelLabel: t(CHANNEL_READOUT_KEY[result.networkType], {
+      channelLabel: t("cell_scanner.calculator.readout.channel_lte", {
         value: result.channel,
       }),
       bandLabel: single
-        ? t(BAND_LABEL_KEY[result.networkType], { band: single.band })
-        : null,
+        ? t(BAND_LABEL_KEY.LTE, { band: single.band })
+        : primary
+          ? t(BAND_LABEL_KEY.LTE, { band: primary.band })
+          : null,
+      bandName: single ? single.name : primary ? primary.name : null,
+      duplexType: single ? single.duplexType : primary ? primary.duplexType : null,
+      ulFrequency: single ? single.ulFrequency : primary ? primary.ulFrequency : null,
+      ulChannel: single ? single.ulChannel : primary ? primary.ulChannel : null,
       caption: single
         ? null
         : t("cell_scanner.calculator.readout.several_bands", {
@@ -202,32 +151,35 @@ const FrequencyCalculator = () => {
     };
   }, [result, error, t]);
 
-  // The spec citation, and ONLY once there is a result to cite. The
-  // pre-calculation hint that used to fill this slot ("Auto picks LTE or NR from
-  // the number's range") was removed on 2026-08-14 by user decision — the three
-  // mode tabs sitting directly above it already say Auto is one of three
-  // choices. The slot stays empty until the reader has an answer.
-  const noteText = result
-    ? t("cell_scanner.calculator.result.method", {
-        spec: result.networkType === "NR" ? NR_SPEC : LTE_SPEC,
-      })
-    : null;
+  const specNote = t("cell_scanner.calculator.result.method", {
+    spec: LTE_SPEC,
+  });
 
   return (
     <>
-      {/* ── The anchor ───────────────────────────────────────────────────── */}
       <motion.div variants={staggerItem}>
         <Card className={CALC_HERO}>
           <div className={SECTION_HEAD.ROOT}>
-            <div className={SECTION_HEAD.TITLES}>
-              <h2 className={SECTION_HEAD.TITLE}>
-                {t("cell_scanner.calculator.form.title")}
-              </h2>
-              <p className={SECTION_HEAD.DESC}>
-                {t("cell_scanner.calculator.form.description")}
-              </p>
+            <div className="flex min-w-0 items-start gap-3.5">
+              <span
+                className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-500/10 text-cyan-300 shadow-[0_0_20px_-6px_rgba(34,211,238,0.45)]"
+                aria-hidden="true"
+              >
+                <MaterialSymbol name="graphic_eq" size={22} />
+              </span>
+              <div className={SECTION_HEAD.TITLES}>
+                <h2 className={SECTION_HEAD.TITLE}>
+                  {t("cell_scanner.calculator.form.title")}
+                </h2>
+                <p className={SECTION_HEAD.DESC}>
+                  {t("cell_scanner.calculator.form.description")}
+                </p>
+              </div>
             </div>
             <div className={SECTION_HEAD.META}>
+              <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold tracking-wide text-emerald-300">
+                4G LTE
+              </span>
               <SiblingRouteLink
                 href="/cellular/cell-scanner"
                 glyph="radar"
@@ -236,35 +188,12 @@ const FrequencyCalculator = () => {
             </div>
           </div>
 
-          <div className={HERO_SPLIT}>
-            <CalcReadout
-              state={readout}
-              idleTitle={t("cell_scanner.calculator.readout.idle_title")}
-              idleBody={t("cell_scanner.calculator.readout.idle_body")}
-              failedTitle={t("cell_scanner.calculator.readout.failed_title")}
-              failedBody={t("cell_scanner.calculator.readout.failed_body")}
-            />
-
-            <div className={FORM.ROOT}>
-              <Tabs
-                value={mode}
-                onValueChange={(value) => handleModeChange(value as CalcMode)}
-              >
-                <TabsList className={FORM.TABS}>
-                  <TabsTrigger value="auto" className={FORM.TAB}>
-                    {t("cell_scanner.calculator.form.mode_auto")}
-                  </TabsTrigger>
-                  <TabsTrigger value="lte" className={FORM.TAB}>
-                    {t("cell_scanner.calculator.form.mode_lte")}
-                  </TabsTrigger>
-                  <TabsTrigger value="nr" className={FORM.TAB}>
-                    {t("cell_scanner.calculator.form.mode_nr")}
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-
+          <div className="grid grid-cols-1 items-stretch gap-5 @3xl/section:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <div className="flex flex-col justify-between gap-4">
               <div className={FORM.FIELD}>
-                <Label htmlFor="earfcn">{t(MODE_LABEL_KEY[mode])}</Label>
+                <Label htmlFor="earfcn">
+                  {t("cell_scanner.calculator.form.label_lte")}
+                </Label>
                 <div className={FORM.ROW}>
                   <Input
                     id="earfcn"
@@ -275,18 +204,42 @@ const FrequencyCalculator = () => {
                     value={channel}
                     onChange={(e) => handleChannelChange(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") run(channel, mode, true);
+                      if (e.key === "Enter") run(channel, true);
                     }}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? "earfcn-error" : undefined}
                   />
                   <Button
                     type="button"
-                    onClick={() => run(channel, mode, true)}
+                    onClick={() => run(channel, true)}
                     className={PILL_ACTION}
                   >
                     {t("cell_scanner.calculator.form.submit")}
                   </Button>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="me-1 text-xs font-medium text-on-surface-variant">
+                    Quick presets:
+                  </span>
+                  {LTE_QUICK_PRESETS.map((preset) => {
+                    const active = channel.trim() === preset.earfcn && result?.channel === Number(preset.earfcn);
+                    return (
+                      <button
+                        key={preset.earfcn}
+                        type="button"
+                        onClick={() => handlePresetClick(preset.earfcn)}
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors",
+                          active
+                            ? "border-cyan-400/45 bg-cyan-500/15 text-cyan-200"
+                            : "border-white/10 bg-white/[0.03] text-on-surface-variant hover:border-white/20 hover:bg-white/[0.07] hover:text-on-surface",
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -300,33 +253,29 @@ const FrequencyCalculator = () => {
                   />
                   {errorText}
                 </p>
-              ) : null}
-
-              {/*
-               * The quiet sentence and the error are ONE SLOT, never both. Both
-               * failure codes that can reach this column already end with the
-               * recovery ("Pick LTE or NR to calculate it anyway"), so leaving
-               * the hint up beneath a red strip prints the same advice twice in
-               * two different voices and makes the reader check whether they
-               * disagree. The error is the more specific of the two, so it wins
-               * and the hint stands down until it clears.
-               */}
-              {errorText || !noteText ? null : (
-                <div className={FORM.NOTE}>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                   <MaterialSymbol
                     name="info"
-                    size={18}
-                    className="text-on-surface-variant flex-none"
+                    size={16}
+                    className="flex-none opacity-75"
                   />
-                  <p className={FORM.NOTE_TEXT}>{noteText}</p>
+                  <span>{specNote}</span>
                 </div>
               )}
             </div>
+
+            <CalcReadout
+              state={readout}
+              idleTitle={t("cell_scanner.calculator.readout.idle_title")}
+              idleBody={t("cell_scanner.calculator.readout.idle_body")}
+              failedTitle={t("cell_scanner.calculator.readout.failed_title")}
+              failedBody={t("cell_scanner.calculator.readout.failed_body")}
+            />
           </div>
         </Card>
       </motion.div>
 
-      {/* ── The matching bands ───────────────────────────────────────────── */}
       <motion.div variants={staggerItem}>
         <Card className={RESULTS_CARD}>
           <div className={SECTION_HEAD.ROOT}>
@@ -359,16 +308,8 @@ const FrequencyCalculator = () => {
         </Card>
       </motion.div>
 
-      {/* ── The history ──────────────────────────────────────────────────── */}
       <motion.div variants={staggerItem}>
         <Card className={RESULTS_CARD}>
-          {/*
-           * The Clear action sits in the section header's META slot, not inside
-           * a `CardHeader`. The canon's CardHeader is plain title + description:
-           * an action nested in it competes with the title for the same reading
-           * position and, when the row wraps, lands under the description as if
-           * it belonged to it.
-           */}
           <div className={SECTION_HEAD.ROOT}>
             <div className={SECTION_HEAD.TITLES}>
               <h2 className={SECTION_HEAD.TITLE}>

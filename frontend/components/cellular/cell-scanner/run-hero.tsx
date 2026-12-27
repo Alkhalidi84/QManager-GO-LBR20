@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import { Card } from "@/components/ui/card";
-import { MaterialSymbol } from "@/components/ui/material-symbol";
+import { MaterialSymbol, type MaterialSymbolName } from "@/components/ui/material-symbol";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +92,8 @@ export interface RunHeroProps {
   posture: RunPosture;
   /** Section title, e.g. "Full band sweep". */
   title: string;
+  /** Optional frosted icon tile shown beside the section title. */
+  headerIcon?: MaterialSymbolName;
   /** One line UNDER the title — see `SECTION_HEAD` for why it stacks. */
   description?: string;
   /**
@@ -176,6 +178,7 @@ export interface RunHeroProps {
 export function RunHero({
   posture,
   title,
+  headerIcon,
   description,
   link,
   actions,
@@ -220,11 +223,21 @@ export function RunHero({
   return (
     <Card className={RUN_HERO}>
       <div className={SECTION_HEAD.ROOT}>
-        <div className={SECTION_HEAD.TITLES}>
-          <h2 className={SECTION_HEAD.TITLE}>{title}</h2>
-          {description ? (
-            <p className={SECTION_HEAD.DESC}>{description}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          {headerIcon ? (
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/15 text-[#C4B5FD] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            >
+              <MaterialSymbol name={headerIcon} size={20} filled />
+            </span>
           ) : null}
+          <div className={SECTION_HEAD.TITLES}>
+            <h2 className={SECTION_HEAD.TITLE}>{title}</h2>
+            {description ? (
+              <p className={SECTION_HEAD.DESC}>{description}</p>
+            ) : null}
+          </div>
         </div>
 
         {isLoading ? (

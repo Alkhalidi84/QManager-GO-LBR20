@@ -4,54 +4,28 @@ import * as React from "react";
 
 import { MaterialSymbol } from "@/components/ui/material-symbol";
 import { SwapLabel } from "@/components/ui/swap-label";
-import { Tag } from "@/components/ui/tag";
 import { cn } from "@/lib/utils";
-
-import {
-  POSTURE,
-  READOUT,
-  READOUT_DISC,
-  networkIdentity,
-} from "../shapes";
-import type { NetworkType } from "./calc-model";
-
-// =============================================================================
-// The readout rail — the anchor's left column
-// =============================================================================
-// This slot is the scanner family's posture rail, holding an answer instead of
-// a state. It reuses `POSTURE.ROOT` and `POSTURE.DISC` outright: the two
-// surfaces are the same object at the same size in the same corner of the same
-// hero, and the one thing they must never do is drift apart by a padding step.
-//
-// THE SWAP IS THE PAGE'S ONE AUTHORED MOMENT. Everything else here arrives with
-// the entrance cascade and then holds still. The calculation is user-initiated
-// and instantaneous — there is no request, no spinner, and nothing to wait for
-// — so without motion the 44px figure simply becomes a different 44px figure
-// between two frames, and a reader who mistypes one digit cannot tell whether
-// the button did anything. `SwapLabel` gives the outgoing value an exit and the
-// incoming one an entrance offset by one stagger step, which is the difference
-// between "the number changed" and "the number is different now".
-//
-// Four states, FOUR DISTINCT GLYPHS. `tune` before anything is calculated,
-// `graphic_eq` for a resolved frequency on either radio, `error` for a failure.
-// Idle and resolved must not share a glyph even though they share a slot, and
-// the two radios must not be told apart by disc colour alone — the band label
-// and the identity tag directly beneath carry that in words.
-// =============================================================================
 
 type ReadoutState =
   | { kind: "idle" }
   | { kind: "failed" }
   | {
       kind: "result";
-      networkType: NetworkType;
-      /** Already formatted, unit stripped — the unit is its own node. */
+      /** Already formatted downlink frequency, unit stripped. */
       figure: string;
       unit: string;
       channelLabel: string;
-      /** The band label, when exactly one band claims this channel. */
+      /** Primary matched band label, e.g. "Band 1". */
       bandLabel: string | null;
-      /** Stands in for the band label when several bands do. */
+      /** Human-friendly band name/frequency, e.g. "2100 MHz" or "IMT". */
+      bandName: string | null;
+      /** Duplex scheme: FDD, TDD, or SDL. */
+      duplexType: "FDD" | "TDD" | "SDL" | null;
+      /** Formatted uplink frequency in MHz, or null for SDL. */
+      ulFrequency: string | null;
+      /** Uplink EARFCN number, or null when not applicable. */
+      ulChannel: number | null;
+      /** Fallback caption when several bands match. */
       caption: string | null;
     };
 
@@ -68,75 +42,132 @@ export function CalcReadout({
   failedTitle: string;
   failedBody: string;
 }) {
-  const tone =
-    state.kind === "idle"
-      ? "idle"
-      : state.kind === "failed"
-        ? "failed"
-        : state.networkType === "NR"
-          ? "nr"
-          : "lte";
-
-  const glyph =
-    state.kind === "idle" ? "tune" : state.kind === "failed" ? "error" : "graphic_eq";
-
-  // Everything the figure renders has to be in the key, not just the value:
-  // two calculations that resolve to the same MHz on different radios should
-  // still read as a change, and two that render identically should not.
   const swapKey =
     state.kind === "result"
-      ? `${state.networkType}:${state.channelLabel}:${state.figure}`
+      ? `LTE:${state.channelLabel}:${state.figure}`
       : state.kind;
+
+  if (state.kind === "result") {
+    const bandPill =
+      state.bandLabel && state.bandName
+        ? `${state.bandLabel} · ${state.bandName}`
+        : state.bandLabel;
+
+    return (
+      <div
+        className={cn(
+          "relative flex min-h-[168px] flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-4",
+          "border-l-[3px] border-l-emerald-400 shadow-[inset_16px_0_28px_-22px_rgba(52,211,153,0.55)]",
+        )}
+        aria-live="polite"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-300">
+            LTE
+          </span>
+          {bandPill ? (
+            <span className="inline-flex items-center rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-cyan-200">
+              {bandPill}
+            </span>
+          ) : null}
+          {state.duplexType ? (
+            <span className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
+              {state.duplexType}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-0.5">
+          <SwapLabel
+            swapKey={swapKey}
+            className="items-baseline justify-start gap-2"
+          >
+            <span className="text-3xl font-bold tracking-tight tabular-nums text-on-surface sm:text-4xl">
+              {state.figure}
+            </span>
+            <span className="text-lg font-semibold text-on-surface/85 sm:text-xl">
+              {state.unit}
+            </span>
+          </SwapLabel>
+          <span className="text-xs font-medium text-on-surface-variant">
+            Downlink
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-white/[0.06] pt-2.5 text-xs tabular-nums text-on-surface-variant">
+          <span className="font-medium text-on-surface/90">
+            {state.channelLabel}
+          </span>
+          {state.ulFrequency ? (
+            <>
+              <span aria-hidden="true" className="opacity-40">
+                ·
+              </span>
+              <span>UL {state.ulFrequency} MHz</span>
+            </>
+          ) : null}
+          {state.ulChannel !== null ? (
+            <>
+              <span aria-hidden="true" className="opacity-40">
+                ·
+              </span>
+              <span>Ch {state.ulChannel}</span>
+            </>
+          ) : null}
+          {!state.ulFrequency && state.duplexType === "SDL" ? (
+            <>
+              <span aria-hidden="true" className="opacity-40">
+                ·
+              </span>
+              <span>Downlink only</span>
+            </>
+          ) : null}
+          {state.caption ? (
+            <>
+              <span aria-hidden="true" className="opacity-40">
+                ·
+              </span>
+              <span>{state.caption}</span>
+            </>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  const isFailed = state.kind === "failed";
 
   return (
     <div
-      className={POSTURE.ROOT}
-      role={state.kind === "failed" ? "alert" : undefined}
+      className={cn(
+        "relative flex min-h-[168px] flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-5 text-center",
+        isFailed
+          ? "border-l-[3px] border-l-rose-400 shadow-[inset_16px_0_28px_-22px_rgba(251,113,133,0.5)]"
+          : "border-l-[3px] border-l-violet-400/85 shadow-[inset_16px_0_28px_-22px_rgba(167,139,250,0.4)]",
+      )}
+      role={isFailed ? "alert" : undefined}
       aria-live="polite"
     >
-      <span className={cn(POSTURE.DISC, READOUT_DISC[tone])}>
+      <span
+        className={cn(
+          "flex h-11 w-11 items-center justify-center rounded-full border",
+          isFailed
+            ? "border-rose-400/30 bg-rose-500/15 text-rose-300"
+            : "border-violet-400/25 bg-violet-500/15 text-violet-300",
+        )}
+      >
         <MaterialSymbol
-          name={glyph}
-          size={32}
-          filled={state.kind !== "idle"}
+          name={isFailed ? "error" : "graphic_eq"}
+          size={22}
+          filled={isFailed}
         />
       </span>
-
-      {state.kind === "result" ? (
-        <>
-          <SwapLabel
-            swapKey={swapKey}
-            className="flex-col items-center gap-1"
-          >
-            <span className={READOUT.FIGURE}>{state.figure}</span>
-            <span className={READOUT.UNIT}>{state.unit}</span>
-          </SwapLabel>
-
-          <span className={READOUT.CHANNEL}>{state.channelLabel}</span>
-
-          <span className="flex flex-wrap items-center justify-center gap-2">
-            <Tag variant={networkIdentity(state.networkType)}>
-              {state.networkType}
-            </Tag>
-            {state.bandLabel ? (
-              <span className={READOUT.BAND}>{state.bandLabel}</span>
-            ) : null}
-          </span>
-
-          {state.caption ? (
-            <span className={READOUT.CAPTION}>{state.caption}</span>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <span className={POSTURE.TITLE}>
-            {state.kind === "failed" ? failedTitle : idleTitle}
-          </span>
-          <span className={POSTURE.BODY}>
-            {state.kind === "failed" ? failedBody : idleBody}
-          </span>
-        </>
-      )}
+      <span className="text-sm font-semibold text-on-surface">
+        {isFailed ? failedTitle : idleTitle}
+      </span>
+      <span className="max-w-[34ch] text-xs leading-relaxed text-on-surface-variant">
+        {isFailed ? failedBody : idleBody}
+      </span>
     </div>
   );
 }

@@ -86,6 +86,8 @@ export interface NeighbourCellResult {
   cellType: NeighbourCellType;
   /** EARFCN / NR-ARFCN. The worker emits 0 when the modem did not report one. */
   frequency: number;
+  /** Optional LTE/NR band number returned by the backend. */
+  band?: number;
   /** The worker emits 0 for an unreported PCI. */
   pci: number;
   /** RSRP in dBm. 0 means unmeasured, NOT 0 dBm — see `signalTier`. */
