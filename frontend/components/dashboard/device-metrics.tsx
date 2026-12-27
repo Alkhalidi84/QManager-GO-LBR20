@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -51,10 +51,58 @@ interface DeviceMetricsComponentProps {
 }
 
 // --- Warning thresholds ---
-const TEMP_WARN = 60; // آ°C
-const TEMP_DANGER = 75; // آ°C
+const TEMP_WARN = 60; // °C
+const TEMP_DANGER = 75; // °C
 const CPU_WARN = 70; // percentage
 const CPU_DANGER = 90; // percentage
+
+const LAT_VB_W = 340;
+const LAT_VB_H = 66;
+const LAT_WINDOW_MS = 28_000;
+const LAT_SAMPLE_MS = 220;
+
+interface LatPoint {
+  t: number;
+  v: number;
+}
+
+/** Smooth Catmull-Rom cubic Bezier path builder with vertical clamping. */
+function buildSmoothPath(
+  pts: Array<{ x: number; y: number }>,
+  minY: number,
+  maxY: number,
+  height: number,
+): { linePath: string; areaPath: string; tip: { x: number; y: number } } {
+  if (pts.length === 0) {
+    return { linePath: "", areaPath: "", tip: { x: 0, y: height / 2 } };
+  }
+  if (pts.length === 1) {
+    const p = pts[0];
+    const line = `M ${p.x.toFixed(2)} ${p.y.toFixed(2)} L ${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
+    return { linePath: line, areaPath: "", tip: p };
+  }
+
+  let linePath = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = Math.max(minY, Math.min(maxY, p1.y + (p2.y - p0.y) / 6));
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = Math.max(minY, Math.min(maxY, p2.y - (p3.y - p1.y) / 6));
+
+    linePath += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const areaPath = `${linePath} L ${last.x.toFixed(2)} ${height.toFixed(2)} L ${first.x.toFixed(2)} ${height.toFixed(2)} Z`;
+
+  return { linePath, areaPath, tip: last };
+}
 
 /** One meter group: a label/value row over an 8px track. */
 function MeterRow({
@@ -89,61 +137,265 @@ function latencyChipTone(connectivity: ConnectivityStatus | null | undefined): {
   return { variant: "success", glyph: "check_circle" };
 }
 
-function buildMiniLatencyCurve(values: number[], width: number, height: number) {
-  const padX = 6;
-  const padTop = 8;
-  const padBottom = 6;
-  const innerW = width - padX * 2;
-  const innerH = height - padTop - padBottom;
+/**
+ * 60 FPS hardware-accelerated continuous-scrolling latency spline.
+ * Updates SVG path/circle DOM attributes directly inside requestAnimationFrame
+ * so the curve glides smoothly with zero React re-renders per frame.
+ */
+function SmoothLatencySparkline({
+  liveLatency,
+  seedValues,
+  emptyLabel,
+}: {
+  liveLatency: number | null;
+  seedValues: number[];
+  emptyLabel: string;
+}) {
+  const gradientId = useId().replace(/:/g, "");
+  const strokeGradId = `${gradientId}-lat-stroke`;
+  const fillGradId = `${gradientId}-lat-fill`;
+  const glowFilterId = `${gradientId}-lat-glow`;
+  const clipId = `${gradientId}-lat-clip`;
 
-  const series =
-    values.length >= 2
-      ? values
-      : values.length === 1
-        ? [values[0], values[0]]
-        : [1.5, 1.45, 1.52, 1.48, 1.5, 1.46];
+  const areaRef = useRef<SVGPathElement | null>(null);
+  const lineRef = useRef<SVGPathElement | null>(null);
+  const haloRef = useRef<SVGCircleElement | null>(null);
+  const dotRef = useRef<SVGCircleElement | null>(null);
 
-  const minVal = Math.min(...series);
-  const maxVal = Math.max(...series);
-  const span = Math.max(maxVal - minVal, 0.4);
-  const lo = Math.max(0, minVal - span * 0.25);
-  const hi = maxVal + span * 0.25;
-  const denom = Math.max(hi - lo, 0.1);
-
-  const pts = series.map((v, idx) => {
-    const x =
-      padX + (series.length === 1 ? innerW : (idx / (series.length - 1)) * innerW);
-    const norm = (v - lo) / denom;
-    const y = padTop + (1 - norm) * innerH;
-    return { x, y };
+  const stateRef = useRef<{
+    seeded: boolean;
+    target: number;
+    display: number;
+    smoothLo: number;
+    smoothHi: number;
+    lastSampleAt: number;
+    points: LatPoint[];
+  }>({
+    seeded: false,
+    target: 1.5,
+    display: 1.5,
+    smoothLo: 0,
+    smoothHi: 3,
+    lastSampleAt: 0,
+    points: [],
   });
 
-  let linePath = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+  // Sync latest poll target and seed initial history once
+  useEffect(() => {
+    const st = stateRef.current;
+    const now = performance.now();
 
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = Math.max(
-      padTop,
-      Math.min(height - padBottom, p1.y + (p2.y - p0.y) / 6),
-    );
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = Math.max(
-      padTop,
-      Math.min(height - padBottom, p2.y - (p3.y - p1.y) / 6),
-    );
+    if (!st.seeded && (seedValues.length > 0 || liveLatency !== null)) {
+      const base =
+        seedValues.length >= 2
+          ? seedValues
+          : liveLatency !== null
+            ? [liveLatency, liveLatency, liveLatency, liveLatency]
+            : [seedValues[0] ?? 1.5, seedValues[0] ?? 1.5];
 
-    linePath += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+      const n = Math.max(base.length, 2);
+      st.points = base.map((val, idx) => ({
+        t: now - ((n - 1 - idx) / (n - 1)) * LAT_WINDOW_MS,
+        v: val,
+      }));
+      const latest = liveLatency ?? base[base.length - 1];
+      st.target = latest;
+      st.display = latest;
+      const minV = Math.min(...base);
+      const maxV = Math.max(...base);
+      const span = Math.max(maxV - minV, 0.5);
+      st.smoothLo = Math.max(0, minV - span * 0.35);
+      st.smoothHi = maxV + span * 0.35;
+      st.lastSampleAt = now;
+      st.seeded = true;
+    } else if (liveLatency !== null) {
+      st.target = liveLatency;
+    }
+  }, [liveLatency, seedValues]);
+
+  // Continuous 60 FPS horizontal scroll + exponential value & bounds smoothing
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let rafId = 0;
+    let prevTs = performance.now();
+
+    const tick = (now: number) => {
+      const st = stateRef.current;
+      const dt = Math.min(0.08, Math.max(0.001, (now - prevTs) / 1000));
+      prevTs = now;
+
+      if (st.seeded && st.points.length > 0) {
+        // Smoothly glide head toward latest target reading
+        const ease = 1 - Math.exp(-dt * 4.8);
+        st.display += (st.target - st.display) * ease;
+
+        // Append periodic smoothed samples into rolling ring buffer
+        if (now - st.lastSampleAt >= LAT_SAMPLE_MS) {
+          st.points.push({ t: now, v: st.display });
+          st.lastSampleAt = now;
+          const cutoff = now - LAT_WINDOW_MS - 1500;
+          while (st.points.length > 2 && st.points[0].t < cutoff) {
+            st.points.shift();
+          }
+        }
+
+        // Smoothly adapt Y-axis bounds so scale never snaps
+        let minV = st.display;
+        let maxV = st.display;
+        for (let i = 0; i < st.points.length; i++) {
+          const v = st.points[i].v;
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
+        }
+        const span = Math.max(maxV - minV, 0.5);
+        const targetLo = Math.max(0, minV - span * 0.32);
+        const targetHi = maxV + span * 0.32;
+        const boundEase = 1 - Math.exp(-dt * 2.6);
+        st.smoothLo += (targetLo - st.smoothLo) * boundEase;
+        st.smoothHi += (targetHi - st.smoothHi) * boundEase;
+
+        const denom = Math.max(st.smoothHi - st.smoothLo, 0.2);
+        const padX = 4;
+        const padRight = 10;
+        const padTop = 9;
+        const padBottom = 7;
+        const innerW = LAT_VB_W - padX - padRight;
+        const innerH = LAT_VB_H - padTop - padBottom;
+        const startT = now - LAT_WINDOW_MS;
+
+        const projected: Array<{ x: number; y: number }> = [];
+        for (let i = 0; i < st.points.length; i++) {
+          const pt = st.points[i];
+          const x = padX + ((pt.t - startT) / LAT_WINDOW_MS) * innerW;
+          const norm = Math.max(0, Math.min(1, (pt.v - st.smoothLo) / denom));
+          const y = padTop + (1 - norm) * innerH;
+          projected.push({ x, y });
+        }
+        // Live right-edge head point
+        const headNorm = Math.max(
+          0,
+          Math.min(1, (st.display - st.smoothLo) / denom),
+        );
+        const headX = padX + innerW;
+        const headY = padTop + (1 - headNorm) * innerH;
+        projected.push({ x: headX, y: headY });
+
+        const { linePath, areaPath, tip } = buildSmoothPath(
+          projected,
+          padTop,
+          LAT_VB_H - padBottom,
+          LAT_VB_H,
+        );
+
+        if (areaRef.current) areaRef.current.setAttribute("d", areaPath);
+        if (lineRef.current) lineRef.current.setAttribute("d", linePath);
+        if (haloRef.current) {
+          haloRef.current.setAttribute("cx", tip.x.toFixed(2));
+          haloRef.current.setAttribute("cy", tip.y.toFixed(2));
+        }
+        if (dotRef.current) {
+          dotRef.current.setAttribute("cx", tip.x.toFixed(2));
+          dotRef.current.setAttribute("cy", tip.y.toFixed(2));
+        }
+      }
+
+      if (!reduced) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
+
+  const hasData = seedValues.length > 0 || liveLatency !== null;
+
+  if (!hasData) {
+    return (
+      <div className="flex h-full w-full items-center justify-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
+        <MaterialSymbol name="timeline" size={16} />
+        <span>{emptyLabel}</span>
+      </div>
+    );
   }
 
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  const areaPath = `${linePath} L ${last.x.toFixed(2)} ${height.toFixed(2)} L ${first.x.toFixed(2)} ${height.toFixed(2)} Z`;
-
-  return { linePath, areaPath, tip: last };
+  return (
+    <svg
+      viewBox={`0 0 ${LAT_VB_W} ${LAT_VB_H}`}
+      preserveAspectRatio="none"
+      className="h-full w-full overflow-hidden"
+      aria-label={`Live latency trend ${liveLatency !== null ? `${liveLatency} ms` : "unavailable"}`}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="0" y="0" width={LAT_VB_W} height={LAT_VB_H} />
+        </clipPath>
+        <linearGradient id={strokeGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#22D3EE" />
+          <stop offset="55%" stopColor="#3B82F6" />
+          <stop offset="100%" stopColor="#A855F7" />
+        </linearGradient>
+        <linearGradient id={fillGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.34" />
+          <stop offset="65%" stopColor="#3B82F6" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#7C3AED" stopOpacity="0" />
+        </linearGradient>
+        <filter
+          id={glowFilterId}
+          x="-15%"
+          y="-35%"
+          width="130%"
+          height="170%"
+        >
+          <feGaussianBlur stdDeviation="2.4" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <line
+        x1="0"
+        y1="20"
+        x2={LAT_VB_W}
+        y2="20"
+        stroke="rgba(148,163,184,0.1)"
+        strokeDasharray="3 4"
+      />
+      <line
+        x1="0"
+        y1="44"
+        x2={LAT_VB_W}
+        y2="44"
+        stroke="rgba(148,163,184,0.1)"
+        strokeDasharray="3 4"
+      />
+      <g clipPath={`url(#${clipId})`}>
+        <path ref={areaRef} d="" fill={`url(#${fillGradId})`} />
+        <path
+          ref={lineRef}
+          d=""
+          fill="none"
+          stroke={`url(#${strokeGradId})`}
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          filter={`url(#${glowFilterId})`}
+        />
+      </g>
+      <circle ref={haloRef} cx={LAT_VB_W - 10} cy={LAT_VB_H / 2} r="5.5" fill="#A855F7" opacity="0.34" />
+      <circle
+        ref={dotRef}
+        cx={LAT_VB_W - 10}
+        cy={LAT_VB_H / 2}
+        r="2.8"
+        fill="#F8FAFC"
+        stroke="#C084FC"
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
 }
 
 const SKELETON_METERS = [
@@ -165,7 +417,7 @@ function MetricsSkeleton() {
           <Skeleton className={cn(METER_H, "w-full rounded-pill")} />
         </div>
       ))}
-      <Skeleton className="h-[116px] w-full rounded-tile" />
+      <Skeleton className="h-[118px] w-full rounded-tile" />
     </div>
   );
 }
@@ -178,7 +430,6 @@ const DeviceMetricsComponent = ({
 }: DeviceMetricsComponentProps) => {
   const { t } = useTranslation("dashboard");
   const unitPrefs = useUnitPreferences();
-  const gradientId = useId().replace(/:/g, "");
 
   const temp = deviceData?.temperature ?? null;
   const cpu = deviceData?.cpu_usage ?? null;
@@ -196,7 +447,6 @@ const DeviceMetricsComponent = ({
   const storagePct =
     storageTotalKb > 0 ? (storageUsedKb / storageTotalKb) * 100 : 0;
 
-  // Fallback latency history when live connectivity probe array is short
   const { data: pingHistory } = useLatencyHistory({ enabled: modemReachable });
 
   const [handoff, setHandoff] = useState(false);
@@ -225,7 +475,6 @@ const DeviceMetricsComponent = ({
       ? `${formatBytes(storageUsedKb * 1024)} / ${formatBytes(storageTotalKb * 1024)}`
       : ABSENT;
 
-  // Live latency readings and rolling packet loss
   const latencyMs = connectivity?.latency_ms ?? null;
   const hasLatency = latencyMs !== null;
   const tone = latencyChipTone(connectivity);
@@ -244,7 +493,7 @@ const DeviceMetricsComponent = ({
     return Math.round((nulls / recent.length) * 100);
   }, [connectivity?.packet_loss_pct, connectivity?.latency_history]);
 
-  const latencySeries = useMemo(() => {
+  const latencySeed = useMemo(() => {
     const fromConnectivity = (connectivity?.latency_history ?? [])
       .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0)
       .slice(-16);
@@ -262,28 +511,8 @@ const DeviceMetricsComponent = ({
       return latencyMs !== null ? [...fromHook, latencyMs].slice(-16) : fromHook;
     }
 
-    if (latencyMs !== null) {
-      const delta = Math.max(0.06, latencyMs * 0.05);
-      return [
-        Math.max(0.1, latencyMs - delta * 0.5),
-        Math.max(0.1, latencyMs + delta * 0.35),
-        Math.max(0.1, latencyMs - delta * 0.25),
-        Math.max(0.1, latencyMs + delta * 0.4),
-        latencyMs,
-      ];
-    }
-
-    return [];
+    return latencyMs !== null ? [latencyMs] : [];
   }, [connectivity?.latency_history, pingHistory, latencyMs]);
-
-  const miniCurve = useMemo(
-    () => buildMiniLatencyCurve(latencySeries, 320, 62),
-    [latencySeries],
-  );
-
-  const strokeGradId = `${gradientId}-lat-stroke`;
-  const fillGradId = `${gradientId}-lat-fill`;
-  const glowFilterId = `${gradientId}-lat-glow`;
 
   const body = isLoading ? (
     <MetricsSkeleton />
@@ -379,7 +608,7 @@ const DeviceMetricsComponent = ({
           </span>
         </MeterRow>
 
-        {/* Recessed Live Latency Sub-Panel (uses space freed by moving traffic & removing unsupported TA distance) */}
+        {/* Recessed Live Latency Sub-Panel with 60 FPS fluid sparkline */}
         <motion.div
           variants={staggerRowItem}
           className="mt-auto flex flex-col gap-2 rounded-tile border border-[#38BDF8]/20 bg-[#0B1220]/85 px-3.5 py-3 shadow-[inset_0_1px_0_rgba(56,189,248,0.12)]"
@@ -414,100 +643,12 @@ const DeviceMetricsComponent = ({
             </Badge>
           </div>
 
-          <div className="relative h-[62px] w-full overflow-hidden rounded-md bg-[#080D18]/70 px-1 py-0.5">
-            {latencySeries.length === 0 ? (
-              <div className="flex h-full w-full items-center justify-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
-                <MaterialSymbol name="timeline" size={16} />
-                <span>{t("latency.empty_description")}</span>
-              </div>
-            ) : (
-              <svg
-                viewBox="0 0 320 62"
-                preserveAspectRatio="none"
-                className="h-full w-full overflow-visible"
-                aria-label={`Live latency trend ${hasLatency ? `${latencyMs} ms` : "unavailable"}`}
-              >
-                <defs>
-                  <linearGradient
-                    id={strokeGradId}
-                    x1="0%"
-                    y1="0%"
-                    x2="100%"
-                    y2="0%"
-                  >
-                    <stop offset="0%" stopColor="#22D3EE" />
-                    <stop offset="55%" stopColor="#3B82F6" />
-                    <stop offset="100%" stopColor="#A855F7" />
-                  </linearGradient>
-                  <linearGradient
-                    id={fillGradId}
-                    x1="0%"
-                    y1="0%"
-                    x2="0%"
-                    y2="100%"
-                  >
-                    <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.34" />
-                    <stop offset="65%" stopColor="#3B82F6" stopOpacity="0.1" />
-                    <stop offset="100%" stopColor="#7C3AED" stopOpacity="0" />
-                  </linearGradient>
-                  <filter
-                    id={glowFilterId}
-                    x="-15%"
-                    y="-35%"
-                    width="130%"
-                    height="170%"
-                  >
-                    <feGaussianBlur stdDeviation="2.4" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                </defs>
-                {/* Subtle obsidian reference gridlines */}
-                <line
-                  x1="0"
-                  y1="18"
-                  x2="320"
-                  y2="18"
-                  stroke="rgba(148,163,184,0.1)"
-                  strokeDasharray="3 4"
-                />
-                <line
-                  x1="0"
-                  y1="40"
-                  x2="320"
-                  y2="40"
-                  stroke="rgba(148,163,184,0.1)"
-                  strokeDasharray="3 4"
-                />
-                <path d={miniCurve.areaPath} fill={`url(#${fillGradId})`} />
-                <path
-                  d={miniCurve.linePath}
-                  fill="none"
-                  stroke={`url(#${strokeGradId})`}
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  filter={`url(#${glowFilterId})`}
-                />
-                <circle
-                  cx={miniCurve.tip.x}
-                  cy={miniCurve.tip.y}
-                  r="5.5"
-                  fill="#A855F7"
-                  opacity="0.34"
-                />
-                <circle
-                  cx={miniCurve.tip.x}
-                  cy={miniCurve.tip.y}
-                  r="2.8"
-                  fill="#F8FAFC"
-                  stroke="#C084FC"
-                  strokeWidth="1.2"
-                />
-              </svg>
-            )}
+          <div className="relative h-[66px] w-full overflow-hidden rounded-md bg-[#080D18]/70 px-1 py-0.5">
+            <SmoothLatencySparkline
+              liveLatency={latencyMs}
+              seedValues={latencySeed}
+              emptyLabel={t("latency.empty_description")}
+            />
           </div>
         </motion.div>
       </motion.div>
