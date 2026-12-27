@@ -100,7 +100,7 @@ func TestScenariosHandler_Deep(t *testing.T) {
 	}
 
 	// 8. Activate built-in scenario (streaming)
-	mock.SetResponse(`AT+QNWPREFCFG="mode_pref",LTE:NR5G`, "OK")
+	mock.SetResponse(`AT+QNWPREFCFG="mode_pref",LTE`, "OK")
 	bodyActBuiltin, _ := json.Marshal(map[string]string{"id": "streaming"})
 	reqActBuiltin := httptest.NewRequest(http.MethodPost, "/api/cellular/scenarios/activate", bytes.NewBuffer(bodyActBuiltin))
 	wActBuiltin := httptest.NewRecorder()

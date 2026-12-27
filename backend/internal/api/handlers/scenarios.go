@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -97,15 +98,15 @@ var builtinScenarios = map[string]ScenarioDefinition{
 	"gaming": {
 		ID:          "gaming",
 		Name:        "Low Latency Gaming",
-		Description: "Prioritize 5G NR Standalone (SA) for lower latency and ping stability",
-		ModePref:    "NR5G",
+		Description: "Lock to 4G LTE only for lower latency and ping stability",
+		ModePref:    "LTE",
 		IsBuiltin:   true,
 	},
 	"streaming": {
 		ID:          "streaming",
 		Name:        "High Throughput Streaming",
-		Description: "Dual LTE + NR connectivity for maximum bandwidth and fast streaming",
-		ModePref:    "LTE:NR5G",
+		Description: "4G LTE with full carrier aggregation for maximum bandwidth",
+		ModePref:    "LTE",
 		IsBuiltin:   true,
 	},
 }
@@ -304,20 +305,49 @@ func (h *ScenarioHandler) Activate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Apply mode preference: AT+QNWPREFCFG="mode_pref",<MODE>
-	var modePrefCmd string
+	// Apply mode preference: try AT+QNWPREFCFG first, fall back to EG18-EA AT+QCFG="nwscanmode"
 	if scn.ModePref != "" {
-		modePrefCmd = fmt.Sprintf(`AT+QNWPREFCFG="mode_pref",%s`, scn.ModePref)
-		if _, err := h.engine.Exec(modePrefCmd); err != nil {
-			Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed to set mode preference: %v", err))
-			return
+		modePrefCmd := fmt.Sprintf(`AT+QNWPREFCFG="mode_pref",%s`, scn.ModePref)
+		resMode, err := h.engine.Exec(modePrefCmd)
+		if err != nil || (resMode != nil && strings.Contains(resMode.Raw, "ERROR")) {
+			scanMode := 0 // AUTO
+			if strings.Contains(strings.ToUpper(scn.ModePref), "LTE") {
+				scanMode = 3 // LTE only
+			}
+			if _, legErr := h.engine.Exec(fmt.Sprintf(`AT+QCFG="nwscanmode",%d,1`, scanMode)); legErr != nil {
+				Error(w, http.StatusInternalServerError, fmt.Sprintf("Failed to set mode preference: %v", legErr))
+				return
+			}
 		}
 	}
 
-	// Apply LTE bands if configured
+	// Apply LTE bands if configured (with EG18-EA AT+QCFG="band" hex bitmask fallback)
 	if len(scn.LTEBands) > 0 {
 		lteMask := strings.Join(scn.LTEBands, ":")
-		_, _ = h.engine.Exec(fmt.Sprintf(`AT+QNWPREFCFG="lte_band",%s`, lteMask))
+		resBand, errBand := h.engine.Exec(fmt.Sprintf(`AT+QNWPREFCFG="lte_band",%s`, lteMask))
+		if errBand != nil || (resBand != nil && strings.Contains(resBand.Raw, "ERROR")) {
+			var hexMask uint64
+			for _, bStr := range scn.LTEBands {
+				if bNum, convErr := strconv.Atoi(strings.TrimSpace(bStr)); convErr == nil && bNum >= 1 && bNum <= 64 {
+					hexMask |= (1 << uint(bNum-1))
+				}
+			}
+			if hexMask > 0 {
+				wcdmaMask, tdsMask := "0", "0"
+				if curRes, curErr := h.engine.Exec(`AT+QCFG="band"`); curErr == nil && curRes != nil {
+					for _, line := range strings.Split(curRes.Raw, "\n") {
+						if strings.Contains(line, "+QCFG:") && strings.Contains(line, `"band"`) {
+							parts := strings.Split(line, ",")
+							if len(parts) >= 4 {
+								wcdmaMask = strings.TrimPrefix(strings.TrimSpace(parts[1]), "0x")
+								tdsMask = strings.TrimPrefix(strings.TrimSpace(parts[3]), "0x")
+							}
+						}
+					}
+				}
+				_, _ = h.engine.Exec(fmt.Sprintf(`AT+QCFG="band",%s,%x,%s,1`, wcdmaMask, hexMask, tdsMask))
+			}
+		}
 	}
 
 	// Apply NR NSA bands if configured

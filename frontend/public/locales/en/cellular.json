@@ -1968,8 +1968,8 @@
     "default_gaming_name": "Gaming",
     "default_streaming_name": "Streaming",
     "default_balanced_description": "Auto band selection",
-    "default_gaming_description": "Low latency, SA priority",
-    "default_streaming_description": "High bandwidth, stable connection",
+    "default_gaming_description": "Low latency, LTE only",
+    "default_streaming_description": "High bandwidth, LTE carrier aggregation",
     "error": {
       "title": "Couldn't load scenarios",
       "body": "Showing the last known list. Try again in a moment."

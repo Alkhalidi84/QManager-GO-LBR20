@@ -32,8 +32,6 @@
 export const NETWORK_MODE_OPTIONS = [
   { labelKey: "scenarios.network_mode.auto", value: "AUTO" },
   { labelKey: "scenarios.network_mode.lte_only", value: "LTE" },
-  { labelKey: "scenarios.network_mode.nr5g_only", value: "NR5G" },
-  { labelKey: "scenarios.network_mode.lte_nr5g", value: "LTE:NR5G" },
 ] as const;
 
 /**
@@ -213,12 +211,12 @@ export const DEFAULT_SCENARIOS: ConnectionScenario[] = [
   {
     id: "gaming",
     name: "Gaming",
-    description: "Low latency, SA priority",
+    description: "Low latency, LTE only",
     icon: "gamepad",
     pattern: "gaming",
     config: {
-      atModeValue: "NR5G",
-      mode: "NR5G",
+      atModeValue: "LTE",
+      mode: "LTE",
       optimization: "Latency",
       lte_bands: "",
       nsa_nr_bands: "",
@@ -229,12 +227,12 @@ export const DEFAULT_SCENARIOS: ConnectionScenario[] = [
   {
     id: "streaming",
     name: "Streaming",
-    description: "High bandwidth, stable connection",
+    description: "High bandwidth, LTE carrier aggregation",
     icon: "play",
     pattern: "streaming",
     config: {
-      atModeValue: "LTE:NR5G",
-      mode: "LTE:NR5G",
+      atModeValue: "LTE",
+      mode: "LTE",
       optimization: "Throughput",
       lte_bands: "",
       nsa_nr_bands: "",

@@ -288,9 +288,11 @@ const CustomProfileFormComponent = ({
     null,
   );
   const [explicitLoad, setExplicitLoad] = useState(false);
+  const [simLoadedNotice, setSimLoadedNotice] = useState(false);
 
   if (currentSettings && currentSettings !== prevSettings) {
     setPrevSettings(currentSettings);
+    if (explicitLoad) setSimLoadedNotice(true);
     setExplicitLoad(false);
 
     // The settings object is consumed (prevSettings advanced) even while
@@ -315,22 +317,22 @@ const CustomProfileFormComponent = ({
             : prev.sim_iccid || currentSettings.iccid;
         }
 
+        const simCarrier = (currentSettings.spn || currentSettings.network_name || "").trim();
+        if (explicitLoad && simCarrier !== "" && prev.name.trim() === "") {
+          next.name = `${simCarrier} LTE`;
+        }
+
         // IMEI: explicit click only — never on the automatic mount path.
         if (explicitLoad && currentSettings.imei) {
           next.imei = currentSettings.imei;
         }
 
-        // APN triple. `cid` (default 1) and `pdp_type` (default IPV4V6) have no
-        // "empty" value, so fill-empty-only can't be expressed for them on
-        // their own — they ride along with apn_name so the triple is either
-        // fully SIM-sourced or fully untouched, never half-overwritten.
-        // An empty SIM APN never writes: the live device reports active_cid 1
-        // with an empty APN string, which under the old code blanked the field.
         const simApn = (primary?.apn ?? "").trim();
         if (primary && simApn !== "" && (explicitLoad || prev.apn_name.trim() === "")) {
           next.apn_name = simApn;
           next.cid = primary.cid;
-          next.pdp_type = normalizePdpType(primary.pdp_type);
+          const rawPdp = primary.pdp_type || (primary as unknown as { apn_type?: string }).apn_type || "IPV4V6";
+          next.pdp_type = normalizePdpType(rawPdp);
         }
 
         return next;
@@ -657,10 +659,18 @@ const CustomProfileFormComponent = ({
                           variant="tonal-neutral"
                           size="sm"
                           type="button"
-                          onClick={handleLoadFromSim}
+                          onClick={() => {
+                            setSimLoadedNotice(false);
+                            handleLoadFromSim();
+                          }}
                         >
-                          <MaterialSymbol name="download" size={16} />
-                          {t("custom_profiles.form.load_from_sim")}
+                          <MaterialSymbol
+                            name={simLoadedNotice ? "check" : "download"}
+                            size={16}
+                          />
+                          {simLoadedNotice
+                            ? "Loaded"
+                            : t("custom_profiles.form.load_from_sim")}
                         </Button>
                       )}
                     </div>

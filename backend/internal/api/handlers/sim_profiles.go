@@ -457,8 +457,9 @@ func (h *SIMProfileHandler) Apply(w http.ResponseWriter, r *http.Request) {
 			_, _ = h.engine.Exec(authCmd)
 		}
 
-		// Configure TTL if specified
+		// Configure TTL if specified (wwan+ for LBR20/OpenWrt, rmnet+ for Qualcomm QMI)
 		if p.Settings.TTL != nil {
+			_ = platform.SetMangleTTL("wwan+", *p.Settings.TTL)
 			_ = platform.SetMangleTTL("rmnet+", *p.Settings.TTL)
 		}
 
@@ -530,22 +531,71 @@ func (h *SIMProfileHandler) writeState(st ProfileApplyState) error {
 	return platform.AtomicWriteFile(h.profileStatePath, data, 0644)
 }
 
+// CurrentApnProfile represents a single PDP context entry for profile pre-fill.
+type CurrentApnProfile struct {
+	Cid        int    `json:"cid"`
+	Apn        string `json:"apn"`
+	PdpType    string `json:"pdp_type"`
+	ApnType    string `json:"apn_type"`
+	IsInternet bool   `json:"is_internet"`
+}
+
 // CurrentSettings handles GET /api/v1/cellular/profiles/current-settings and GET /cgi-bin/quecmanager/profiles/current_settings.sh
 func (h *SIMProfileHandler) CurrentSettings(w http.ResponseWriter, r *http.Request) {
-	// Query compound AT commands: AT+CGDCONT?;+CGSN;+QCCID;+CGPADDR;+QMAP="WWAN";+QSPN
-	rawResp, _ := h.engine.Exec(`AT+CGDCONT?;+CGSN;+QCCID;+CGPADDR;+QMAP="WWAN";+QSPN`)
+	// Try compound AT command first (fast path & compatible with RM500Q/RM520N mocks).
+	rawResp, err := h.engine.Exec(`AT+CGDCONT?;+CGSN;+QCCID;+CGPADDR;+QMAP="WWAN";+QSPN`)
 	raw := ""
 	if rawResp != nil {
 		raw = rawResp.Raw
 	}
-
 	settings := ParseCurrentSettings(raw)
+
+	// On LTE-only modems like EG18-EA, +QMAP="WWAN" fails the compound command.
+	// Fall back to querying each supported AT command individually and merging.
+	if err != nil || strings.Contains(raw, "ERROR") || settings.IMEI == "" || settings.ICCID == "" || len(settings.APNProfiles) == 0 {
+		var combined strings.Builder
+		for _, cmd := range []string{"AT+CGDCONT?", "AT+CGSN", "AT+QCCID", "AT+CGPADDR", "AT+QSPN"} {
+			if r, e := h.engine.Exec(cmd); e == nil && r != nil && r.Raw != "" {
+				combined.WriteString(r.Raw)
+				combined.WriteString("
+")
+			}
+		}
+		if combined.Len() > 0 {
+			fallback := ParseCurrentSettings(combined.String())
+			if len(settings.APNProfiles) == 0 {
+				settings.APNProfiles = fallback.APNProfiles
+			}
+			if settings.IMEI == "" {
+				settings.IMEI = fallback.IMEI
+			}
+			if settings.ICCID == "" {
+				settings.ICCID = fallback.ICCID
+			}
+			if settings.SPN == "" {
+				settings.SPN = fallback.SPN
+			}
+			if settings.NetworkName == "" {
+				settings.NetworkName = fallback.NetworkName
+			}
+			if settings.MCC == "" {
+				settings.MCC = fallback.MCC
+			}
+			if settings.MNC == "" {
+				settings.MNC = fallback.MNC
+			}
+			if fallback.ActiveCID > 0 {
+				settings.ActiveCID = fallback.ActiveCID
+			}
+		}
+	}
+
 	JSON(w, http.StatusOK, settings)
 }
 
 // CurrentModemSettings holds live modem settings for the profile create form.
 type CurrentModemSettings struct {
-	APNProfiles []CidContext `json:"apn_profiles"`
+	APNProfiles []CurrentApnProfile `json:"apn_profiles"`
 	IMEI        string       `json:"imei"`
 	ICCID       string       `json:"iccid"`
 	ActiveCID   int          `json:"active_cid"`
@@ -558,7 +608,7 @@ type CurrentModemSettings struct {
 // ParseCurrentSettings extracts live modem values from AT compound queries.
 func ParseCurrentSettings(raw string) CurrentModemSettings {
 	res := CurrentModemSettings{
-		APNProfiles: []CidContext{},
+		APNProfiles: []CurrentApnProfile{},
 		ActiveCID:   1,
 	}
 
@@ -576,9 +626,10 @@ func ParseCurrentSettings(raw string) CurrentModemSettings {
 				pdpType := strings.Trim(strings.TrimSpace(parts[1]), `"`)
 				apn := strings.Trim(strings.TrimSpace(parts[2]), `"`)
 				if cid > 0 {
-					res.APNProfiles = append(res.APNProfiles, CidContext{
+					res.APNProfiles = append(res.APNProfiles, CurrentApnProfile{
 						Cid:        cid,
 						Apn:        apn,
+						PdpType:    pdpType,
 						ApnType:    pdpType,
 						IsInternet: cid == 1,
 					})
@@ -613,7 +664,18 @@ func ParseCurrentSettings(raw string) CurrentModemSettings {
 			}
 		}
 
-		// 5. Active CID from +QMAP: ... or +CGPADDR:
+		// 5. Active CID from +CGPADDR: <cid>,"<ip>" or +QMAP:
+		if strings.HasPrefix(line, "+CGPADDR:") {
+			rest := strings.TrimSpace(strings.TrimPrefix(line, "+CGPADDR:"))
+			parts := strings.Split(rest, ",")
+			if len(parts) >= 2 {
+				cid, _ := strconv.Atoi(strings.TrimSpace(parts[0]))
+				ip := strings.Trim(strings.TrimSpace(parts[1]), `"`)
+				if cid > 0 && ip != "" && ip != "0.0.0.0" {
+					res.ActiveCID = cid
+				}
+			}
+		}
 		if strings.HasPrefix(line, "+QMAP:") {
 			parts := strings.Split(line, ",")
 			if len(parts) >= 5 {
