@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useId, useMemo, useState } from "react";
 import { motion } from "motion/react";
@@ -51,8 +51,8 @@ interface DeviceMetricsComponentProps {
 }
 
 // --- Warning thresholds ---
-const TEMP_WARN = 60; // °C
-const TEMP_DANGER = 75; // °C
+const TEMP_WARN = 60; // آ°C
+const TEMP_DANGER = 75; // آ°C
 const CPU_WARN = 70; // percentage
 const CPU_DANGER = 90; // percentage
 
@@ -232,17 +232,17 @@ const DeviceMetricsComponent = ({
 
   const packetLossPct = useMemo(() => {
     if (
-      typeof connectivity?.packet_loss === "number" &&
-      Number.isFinite(connectivity.packet_loss)
+      typeof connectivity?.packet_loss_pct === "number" &&
+      Number.isFinite(connectivity.packet_loss_pct)
     ) {
-      return Math.round(connectivity.packet_loss);
+      return Math.round(connectivity.packet_loss_pct);
     }
     const hist = connectivity?.latency_history;
     if (!hist || hist.length === 0) return 0;
     const recent = hist.slice(-10);
     const nulls = recent.filter((v) => v === null).length;
     return Math.round((nulls / recent.length) * 100);
-  }, [connectivity?.packet_loss, connectivity?.latency_history]);
+  }, [connectivity?.packet_loss_pct, connectivity?.latency_history]);
 
   const latencySeries = useMemo(() => {
     const fromConnectivity = (connectivity?.latency_history ?? [])
