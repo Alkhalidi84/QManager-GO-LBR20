@@ -162,7 +162,7 @@ export const CARD_PAD = "px-6";
  * — which is exactly what gives both panels their full width there. Written
  * unscoped, `items-start` would collapse them to their content width instead.
  */
-export const HERO_SPLIT = "flex flex-col gap-4 @2xl/hero:flex-row @2xl/hero:items-start";
+export const HERO_SPLIT = "flex flex-col gap-4 @2xl/hero:flex-row @2xl/hero:items-stretch";
 
 /** The left panel: on-air carrier tiles. Grows; the rail is the fixed side. */
 export const HERO_ONAIR_PANEL =

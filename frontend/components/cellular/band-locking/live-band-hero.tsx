@@ -378,6 +378,21 @@ export function LiveBandHero({
 
   const status = FAILOVER_BADGE[failoverKey(failover)];
 
+  const pcc = onAir[0] ?? null;
+  const pccFreqMhz = pcc ? bandFrequencyMhz(pcc.technology, pcc.band) : null;
+  const pccQuality = pcc
+    ? getSignalQuality(pcc.rsrp, RSRP_THRESHOLDS)
+    : "none";
+  const lteLockedSorted = useMemo(
+    () => [...lockedBands.lte].sort((a, b) => a - b),
+    [lockedBands.lte],
+  );
+  const isLteRestricted =
+    hasCurrentReading &&
+    supportedBands.lte.length > 0 &&
+    lteLockedSorted.length > 0 &&
+    lteLockedSorted.length < supportedBands.lte.length;
+
   return (
     <section className={BAND_HERO} aria-label={t("band_locking.live.title")}>
       <div className={HERO_SPLIT}>
@@ -725,6 +740,76 @@ export function LiveBandHero({
                   );
                 })}
           </div>
+
+          {!isLoading ? (
+            <div className="mt-auto flex flex-col gap-2 pt-1">
+              {/* Allowed bands summary */}
+              <div className="flex flex-col gap-2 rounded-tile border border-white/8 bg-[#0A0F1A]/75 px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10.5px] font-semibold tracking-[0.06em] text-on-surface-variant uppercase">
+                    Allowed bands
+                  </span>
+                  {totalMhz > 0 ? (
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[#38BDF8]">
+                      {t("radio_info.bands.units.mhz", { value: totalMhz })}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {!hasCurrentReading ? (
+                    <span className="font-mono text-xs text-on-surface-variant">
+                      —
+                    </span>
+                  ) : isLteRestricted ? (
+                    <>
+                      {lteLockedSorted.slice(0, 6).map((band) => (
+                        <span
+                          key={band}
+                          className="inline-flex items-center rounded-full border border-[#38BDF8]/40 bg-[#06B6D4]/14 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#7DD3FC] shadow-[0_0_10px_rgba(6,182,212,0.18)]"
+                        >
+                          B{band}
+                        </span>
+                      ))}
+                      {lteLockedSorted.length > 6 ? (
+                        <span className="inline-flex items-center rounded-full border border-white/12 bg-white/5 px-2 py-0.5 font-mono text-[10.5px] font-medium text-on-surface-variant">
+                          +{lteLockedSorted.length - 6}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : supportedBands.lte.length > 0 ? (
+                    <span className="inline-flex items-center rounded-full border border-[#10B981]/40 bg-[#10B981]/14 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#6EE7B7]">
+                      All ({supportedBands.lte.length})
+                    </span>
+                  ) : (
+                    <span className="font-mono text-xs text-on-surface-variant">
+                      —
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Primary cell (PCC) summary */}
+              <div className="flex items-center justify-between gap-3 rounded-tile border border-white/8 bg-[#0A0F1A]/75 px-3.5 py-2.5">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-mono text-[10.5px] font-semibold tracking-[0.06em] text-on-surface-variant uppercase">
+                    Primary cell (PCC)
+                  </span>
+                  <span className="truncate font-mono text-xs font-semibold text-foreground">
+                    {pcc
+                      ? `${pcc.band}${pccFreqMhz !== null ? ` · ${pccFreqMhz} MHz` : ""}`
+                      : "No active cell"}
+                  </span>
+                </div>
+                {pcc && pcc.rsrp !== null ? (
+                  <span
+                    className={`shrink-0 font-mono text-sm font-bold tabular-nums ${qualityInkClass(pccQuality)}`}
+                  >
+                    {t("band_locking.live.tile_rsrp", { value: pcc.rsrp })}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
 

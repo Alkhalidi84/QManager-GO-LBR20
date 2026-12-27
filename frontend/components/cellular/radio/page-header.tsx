@@ -22,6 +22,47 @@ import { MaterialSymbol } from "@/components/ui/material-symbol";
 
 const PILL_ACTION = "h-[2.625rem] gap-2 rounded-pill px-5 text-sm font-semibold";
 
+async function copyTextToClipboard(text: string): Promise<void> {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.clipboard?.writeText &&
+    typeof window !== "undefined" &&
+    window.isSecureContext
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall through to legacy execCommand copy for plain HTTP router origins.
+    }
+  }
+
+  if (typeof document === "undefined") {
+    throw new Error("Clipboard unavailable");
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "-9999px";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+
+  try {
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    const copied = document.execCommand("copy");
+    if (!copied) {
+      throw new Error("execCommand copy failed");
+    }
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
 export interface RadioPageHeaderProps {
   /** Returns the diagnostics blob to place on the clipboard. */
   buildDiagnostics: () => string;
@@ -41,15 +82,12 @@ export function RadioPageHeader({ buildDiagnostics }: RadioPageHeaderProps) {
 
   const handleCopy = React.useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(buildDiagnostics());
+      await copyTextToClipboard(buildDiagnostics());
       setCopied(true);
       toast.success(t("radio_info.header.copy_success"));
       if (resetRef.current) clearTimeout(resetRef.current);
       resetRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard access is blocked on plain HTTP in some browsers, and this
-      // app is served over plain HTTP from the modem — so this path is real,
-      // not theoretical.
       toast.error(t("radio_info.header.copy_error"));
     }
   }, [buildDiagnostics, t]);

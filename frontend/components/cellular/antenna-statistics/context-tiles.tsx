@@ -14,7 +14,7 @@ import {
 
 export const CONTEXT_GRID = "grid grid-cols-1 gap-3.5 @xl/main:grid-cols-3";
 
-const PORT_SHORT_LABELS = ["PRX", "DRX", "M1", "M2"] as const;
+const PORT_SHORT_LABELS = ["PRX", "DRX", "RX2", "RX3"] as const;
 
 interface CyberTelemetryTileProps {
   glyph: MaterialSymbolName;
@@ -254,10 +254,11 @@ export function ContextTiles({
           </div>
         }
       >
-        <div className="flex items-baseline gap-1 font-mono leading-[1.15] tabular-nums">
+        <div className="flex items-baseline gap-1.5 font-mono leading-[1.15] tabular-nums">
           <span className="text-xl font-bold text-foreground">{live}</span>
-          <span className="text-sm font-semibold text-on-surface-variant">
-            / {ANTENNA_PORTS.length}
+          <span className="text-base font-medium text-on-surface-variant">/</span>
+          <span className="text-xl font-bold text-foreground">
+            {ANTENNA_PORTS.length}
           </span>
         </div>
       </CyberTelemetryTile>
