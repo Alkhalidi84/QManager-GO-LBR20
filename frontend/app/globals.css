@@ -1086,20 +1086,20 @@ body {
 /* Upper PCB lane: TX Upload (Orbi LBR20 -> EG18-EA chip, Left to Right across x=40.5%..59.7%) */
 @keyframes qm-pcb-laser-tx {
   0% {
-    background-position: 60% 0;
+    background-position: 61% 0;
   }
   100% {
-    background-position: 40% 0;
+    background-position: 39% 0;
   }
 }
 
 /* Lower PCB lane: RX Download (EG18-EA chip -> Orbi LBR20, Right to Left across x=59.1%..40.5%) */
 @keyframes qm-pcb-laser-rx {
   0% {
-    background-position: 40% 0;
+    background-position: 39% 0;
   }
   100% {
-    background-position: 60% 0;
+    background-position: 61% 0;
   }
 }
 
@@ -1176,7 +1176,7 @@ body {
   background-size: 340% 100%;
   will-change: background-position;
   filter: drop-shadow(0 0 7px rgba(168, 85, 247, 0.95));
-  animation: qm-pcb-laser-tx 1.9s linear infinite;
+  animation: qm-pcb-laser-tx 1.85s linear infinite;
 }
 
 .qm-pcb-laser-rx {
@@ -1197,7 +1197,7 @@ body {
   background-size: 340% 100%;
   will-change: background-position;
   filter: drop-shadow(0 0 7px rgba(34, 211, 238, 0.95));
-  animation: qm-pcb-laser-rx 1.7s linear infinite;
+  animation: qm-pcb-laser-rx 1.65s linear infinite;
 }
 
 /* Unified Cyber-Obsidian top accent bar for rounded-hero and rounded-card sections across all tabs */

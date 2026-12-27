@@ -51,7 +51,6 @@ function buildSmoothSparkline(values: number[], width: number, height: number) {
     return { x, y };
   });
 
-  // Catmull-Rom to cubic Bezier smooth curve
   let linePath = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[Math.max(0, i - 1)];
@@ -137,7 +136,6 @@ export function HardwareConsole({
 
     if (liveLatency != null) {
       if (recent.length === 0) {
-        // Seed a gentle micro-baseline around live RTT until history fills
         const base = liveLatency;
         const delta = Math.max(0.08, base * 0.06);
         recent.push(
@@ -161,7 +159,7 @@ export function HardwareConsole({
     network?.service_status !== "sim_error" &&
     network?.service_status !== "no_service";
   const caActive = Boolean(network?.ca_active || caCount > 1);
-  const carrierName = network?.carrier || "SIM Ready";
+  const carrierName = network?.carrier?.trim() || (simActive ? "SIM Ready" : "No SIM");
 
   // Official NETGEAR Orbi LBR20 top ring LED states:
   // cyan-blue/white = online, amber = syncing/connecting, magenta = offline/no service
@@ -222,15 +220,16 @@ export function HardwareConsole({
 
       {/* Main split hardware stage + unified obsidian live telemetry console */}
       <div className="grid grid-cols-1 bg-[#0B111C] @4xl/main:grid-cols-12">
-        {/* Left: Authentic Pearl-White NETGEAR Orbi LBR20 & Quectel EG18-EA Cutaway */}
-        <div className="relative flex min-h-[225px] items-center justify-center overflow-hidden border-b border-border/70 bg-[#0B111C] @4xl/main:col-span-7 @4xl/main:border-r @4xl/main:border-b-0">
-          <div className="relative aspect-[1040/560] w-full max-w-[500px]">
+        {/* Left: Full-Scale X-Ray NETGEAR Orbi LBR20 + Optical Bridge + 3D Quectel EG18-EA */}
+        <div className="relative flex min-h-[260px] items-center justify-center overflow-hidden border-b border-border/70 bg-[#0B111C] px-2 py-2 @4xl/main:col-span-7 @4xl/main:border-r @4xl/main:border-b-0">
+          <div className="relative aspect-[1040/560] w-full max-w-[660px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/hardware-console-hero.webp"
-              alt="Netgear Orbi LBR20 and Quectel EG18-EA Hardware Console"
+              alt="Netgear Orbi LBR20 X-Ray and Quectel EG18-EA 3D Silicon Core"
               className="h-full w-full object-contain object-center select-none"
             />
+
             {/* Official NETGEAR Orbi LBR20 top LED ring dynamic status glow */}
             <div
               aria-hidden="true"
@@ -241,30 +240,174 @@ export function HardwareConsole({
                 orbiLedState === "offline" && "qm-orbi-led-offline",
               )}
             />
-            {/* Dual-lane pixel-exact PCB traffic glow calibrated to Orbi LBR20 <-> EG18-EA corridor */}
+
+            {/* Bidirectional optical bridge traffic glow: TX (Router -> EG18-EA) & RX (EG18-EA -> Router) */}
             {reachable && (
               <>
                 <div
                   aria-hidden="true"
                   className={cn(
                     "qm-pcb-mask-upper qm-pcb-laser-tx pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-700 ease-in-out",
-                    txActive ? "opacity-100" : "opacity-60",
+                    txActive ? "opacity-100" : "opacity-65",
                   )}
                 />
                 <div
                   aria-hidden="true"
                   className={cn(
                     "qm-pcb-mask-lower qm-pcb-laser-rx pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-700 ease-in-out",
-                    rxActive ? "opacity-100" : "opacity-60",
+                    rxActive ? "opacity-100" : "opacity-65",
                   )}
                 />
               </>
             )}
+
+            {/* Pixel-exact SVG leader lines for rear ports (SMA / WAN / LAN / Vertical Nano-SIM) & TX/RX bridge */}
+            <svg
+              viewBox="0 0 1040 560"
+              className="pointer-events-none absolute inset-0 h-full w-full select-none"
+              aria-hidden="true"
+            >
+              {/* TX / RX directional micro indicators above/below optical bridge */}
+              <text
+                x="530"
+                y="255"
+                textAnchor="middle"
+                fill="#C4B5FD"
+                fontSize="13"
+                fontFamily="ui-monospace, monospace"
+                fontWeight="600"
+                opacity="0.88"
+              >
+                TX ▸
+              </text>
+              <text
+                x="530"
+                y="347"
+                textAnchor="middle"
+                fill="#67E8F9"
+                fontSize="13"
+                fontFamily="ui-monospace, monospace"
+                fontWeight="600"
+                opacity="0.88"
+              >
+                ◂ RX
+              </text>
+
+              {/* Left SMA pointer: (246, 456) -> left label */}
+              <polyline
+                points="246,456 178,456 154,474"
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeOpacity="0.7"
+              />
+              <circle cx="246" cy="456" r="3" fill="#FBBF24" />
+              <text
+                x="146"
+                y="479"
+                textAnchor="end"
+                fill="#CBD5E1"
+                fontSize="13.5"
+                fontFamily="ui-monospace, monospace"
+                fontWeight="600"
+              >
+                SMA
+              </text>
+
+              {/* WAN / LAN dual pointer: (280, 444) & (316, 434) -> lower-left label */}
+              <polyline
+                points="280,444 280,504 226,522"
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeOpacity="0.7"
+              />
+              <polyline
+                points="316,434 316,494 280,504"
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeOpacity="0.65"
+              />
+              <circle cx="280" cy="444" r="2.8" fill="#FACC15" />
+              <circle cx="316" cy="434" r="2.8" fill="#60A5FA" />
+              <text
+                x="218"
+                y="527"
+                textAnchor="end"
+                fill="#CBD5E1"
+                fontSize="13.5"
+                fontFamily="ui-monospace, monospace"
+                fontWeight="600"
+              >
+                WAN / LAN
+              </text>
+
+              {/* Right SMA pointer: (408, 412) -> right micro label */}
+              <polyline
+                points="408,412 456,412 472,400"
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeOpacity="0.7"
+              />
+              <circle cx="408" cy="412" r="3" fill="#FBBF24" />
+              <text
+                x="478"
+                y="404"
+                textAnchor="start"
+                fill="#CBD5E1"
+                fontSize="13.5"
+                fontFamily="ui-monospace, monospace"
+                fontWeight="600"
+              >
+                SMA
+              </text>
+
+              {/* Vertical Nano-SIM dynamic pointer: (354, 422) -> emerald carrier pill */}
+              <polyline
+                points="354,422 354,492 414,514 434,514"
+                fill="none"
+                stroke={simActive ? "#34D399" : "#F87171"}
+                strokeWidth="1.5"
+                strokeOpacity="0.88"
+              />
+              <circle
+                cx="354"
+                cy="422"
+                r="3.5"
+                fill={simActive ? "#22C55E" : "#EF4444"}
+              />
+            </svg>
+
+            {/* Live Dynamic SIM Carrier Pill anchored to the Vertical Nano-SIM leader line */}
+            <div
+              className={cn(
+                "pointer-events-none absolute flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 backdrop-blur-md",
+                simActive
+                  ? "border-[#10B981]/55 bg-[#064E3B]/45 shadow-[0_0_16px_rgba(16,185,129,0.28)]"
+                  : "border-destructive/55 bg-destructive/20",
+              )}
+              style={{ left: "41.8%", top: "88.2%" }}
+            >
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  simActive
+                    ? "bg-[#34D399] shadow-[0_0_7px_#34D399]"
+                    : "bg-destructive",
+                )}
+              />
+              <span className="whitespace-nowrap font-mono text-[10.5px] font-semibold text-[#ECFDF5]">
+                SIM {network?.sim_slot ?? 1} · {carrierName}
+              </span>
+            </div>
           </div>
+
           {/* Subtle obsidian edge vignette for seamless framing */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_58%,rgba(11,17,28,0.78)_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_62%,rgba(11,17,28,0.72)_100%)]"
           />
 
           {/* Top-left router identity badge */}
@@ -274,22 +417,6 @@ export function HardwareConsole({
             </span>
             <span className="font-mono text-[10px] text-on-surface-variant">
               IPQ4019 · ImmortalWrt
-            </span>
-          </div>
-
-          {/* Bottom-left SIM & carrier badge */}
-          <div className="pointer-events-none absolute bottom-3 left-3.5 flex items-center gap-2 rounded-lg border border-border/60 bg-[#080C14]/80 px-2.5 py-1 backdrop-blur-md">
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                simActive ? "bg-success shadow-[0_0_6px_#22C55E]" : "bg-destructive",
-              )}
-            />
-            <span className="text-[11px] font-semibold text-foreground">
-              SIM {network?.sim_slot ?? 1}
-            </span>
-            <span className="font-mono text-[11px] text-on-surface-variant">
-              {carrierName}
             </span>
           </div>
         </div>
