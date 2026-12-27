@@ -557,8 +557,7 @@ func (h *SIMProfileHandler) CurrentSettings(w http.ResponseWriter, r *http.Reque
 		for _, cmd := range []string{"AT+CGDCONT?", "AT+CGSN", "AT+QCCID", "AT+CGPADDR", "AT+QSPN"} {
 			if r, e := h.engine.Exec(cmd); e == nil && r != nil && r.Raw != "" {
 				combined.WriteString(r.Raw)
-				combined.WriteString("
-")
+				combined.WriteString("\n")
 			}
 		}
 		if combined.Len() > 0 {
