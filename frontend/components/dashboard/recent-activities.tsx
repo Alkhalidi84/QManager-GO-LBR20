@@ -546,7 +546,7 @@ const RecentActivitiesComponent = () => {
         className="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-on-surface-variant transition-colors hover:border-cyan-400/40 hover:bg-cyan-500/12 hover:text-cyan-200 disabled:pointer-events-none disabled:opacity-50"
       >
         <MaterialSymbol name="delete_sweep" size={14} />
-        <span>{isClearing ? "Clearing..." : "Clear"}</span>
+        <span>{isClearing ? "Clearing..." : "Clear All"}</span>
       </button>
     </div>
   );
