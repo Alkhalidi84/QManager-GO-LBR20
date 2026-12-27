@@ -536,11 +536,30 @@ func FetchInboxAndStorage(ctx context.Context, _, _ string, engine *atengine.Eng
 
 	// 1. Query storage capacity (AT+CPMS?)
 	var meStat, smStat MemoryStorage
+	hasExplicitME, hasExplicitSM := false, false
 	resCPMS, err := engine.ExecContext(ctx, "AT+CPMS?")
 	if err != nil || resCPMS == nil {
 		log.Printf("[SMS] Failed to query CPMS storage: %v", err)
 	} else {
 		meStat, smStat = ParseCPMSStorage(resCPMS.Raw)
+		hasExplicitME = strings.Contains(resCPMS.Raw, `"ME"`)
+		hasExplicitSM = strings.Contains(resCPMS.Raw, `"SM"`)
+	}
+
+	// Probe individual pools when AT+CPMS? omits explicit ME/SM entries (e.g. EG18-EA returns SR/MT).
+	if !hasExplicitME {
+		if resME, errME := engine.ExecContext(ctx, `AT+CPMS="ME","ME","ME"`); errME == nil && resME != nil {
+			if stat, ok := parseCPMSPoolResponse(resME.Raw); ok {
+				meStat = stat
+			}
+		}
+	}
+	if !hasExplicitSM {
+		if resSM, errSM := engine.ExecContext(ctx, `AT+CPMS="SM","SM","SM"`); errSM == nil && resSM != nil {
+			if stat, ok := parseCPMSPoolResponse(resSM.Raw); ok {
+				smStat = stat
+			}
+		}
 	}
 
 	// 2. Fetch messages for each storage pool
@@ -586,6 +605,27 @@ func FetchInboxAndStorage(ctx context.Context, _, _ string, engine *atengine.Eng
 		ME:    &meStat,
 		SM:    &smStat,
 	}, nil
+}
+
+// parseCPMSPoolResponse parses the numeric triplet returned by
+// AT+CPMS="ME","ME","ME" or AT+CPMS="SM","SM","SM", e.g. "+CPMS: 0,60,0,60,0,60".
+func parseCPMSPoolResponse(raw string) (MemoryStorage, bool) {
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "+CPMS:") {
+			continue
+		}
+		parts := strings.Split(strings.TrimPrefix(line, "+CPMS:"), ",")
+		if len(parts) < 2 {
+			continue
+		}
+		used, errU := strconv.Atoi(strings.TrimSpace(parts[0]))
+		total, errT := strconv.Atoi(strings.TrimSpace(parts[1]))
+		if errU == nil && errT == nil && total > 0 {
+			return MemoryStorage{Used: used, Total: total}, true
+		}
+	}
+	return MemoryStorage{}, false
 }
 
 // ParseCPMSStorage parses AT+CPMS? response with storage triplets.
