@@ -38,3 +38,7 @@ func isEBUSY(err error) bool {
 func readDeviceRawResponse(ctx context.Context, fd int) (string, error) {
 	return "", ErrNoDevice
 }
+
+func readDevicePrompt(ctx context.Context, fd int) (string, bool, error) {
+	return "", false, ErrNoDevice
+}

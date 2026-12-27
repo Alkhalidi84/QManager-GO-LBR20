@@ -105,3 +105,49 @@ func readDeviceRawResponse(ctx context.Context, fd int) (string, error) {
 		}
 	}
 }
+
+func readDevicePrompt(ctx context.Context, fd int) (string, bool, error) {
+	var out bytes.Buffer
+	buf := make([]byte, 1024)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return out.String(), false, ErrTimeout
+		default:
+		}
+
+		rdfs := &syscall.FdSet{}
+		fdSetBit(rdfs, fd)
+		tv := syscall.NsecToTimeval(100 * time.Millisecond.Nanoseconds())
+
+		n, err := syscall.Select(fd+1, rdfs, nil, nil, &tv)
+		if err != nil {
+			if errors.Is(err, syscall.EINTR) {
+				continue
+			}
+			return out.String(), false, err
+		}
+		if n == 0 {
+			continue
+		}
+
+		nr, rerr := syscall.Read(fd, buf)
+		if nr > 0 {
+			out.Write(buf[:nr])
+			if bytes.Contains(out.Bytes(), []byte(">")) {
+				return out.String(), true, nil
+			}
+			if terminated, termErr := evaluateResponseTerminator(out.String()); terminated {
+				return out.String(), false, termErr
+			}
+		} else if rerr != nil {
+			if errors.Is(rerr, io.EOF) {
+				return out.String(), bytes.Contains(out.Bytes(), []byte(">")), nil
+			}
+			if !isEAGAIN(rerr) && !errors.Is(rerr, syscall.EINTR) {
+				return out.String(), false, rerr
+			}
+		}
+	}
+}

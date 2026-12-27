@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"qmanager/internal/atengine"
 	"qmanager/internal/telemetry"
@@ -175,10 +176,12 @@ func (h *SMSHandler) handleSend(w http.ResponseWriter, ctx context.Context, rawP
 	}
 
 	if h.engine != nil {
-		cleanPhone := strings.TrimPrefix(phone, "+")
-		_, _ = h.engine.ExecContext(ctx, "AT+CMGF=1")
-		cmgsCmd := fmt.Sprintf("AT+CMGS=\"%s\"\r%s\x1A", cleanPhone, message)
-		res, err := h.engine.ExecContext(ctx, cmgsCmd)
+		sendCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		_, _ = h.engine.ExecContext(sendCtx, "AT+CMGF=1")
+		_, _ = h.engine.ExecContext(sendCtx, `AT+CSCS="GSM"`)
+		cmgsCmd := fmt.Sprintf("AT+CMGS=\"%s\"\r%s\x1A", phone, message)
+		res, err := h.engine.ExecContext(sendCtx, cmgsCmd)
 		if err != nil {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{

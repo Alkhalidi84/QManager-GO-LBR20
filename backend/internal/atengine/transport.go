@@ -251,6 +251,44 @@ func (d *DeviceTransport) Send(ctx context.Context, cmd string) (string, error) 
 	}
 	defer syscall.Close(fd)
 
+	// Two-stage AT+CMGS handshake: send header, wait for '>' prompt, then send payload + Ctrl-Z.
+	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(cmd)), "AT+CMGS=") &&
+		strings.Contains(cmd, "\r") &&
+		strings.Contains(cmd, "\x1A") {
+		parts := strings.SplitN(cmd, "\r", 2)
+		header := strings.TrimSpace(parts[0]) + "\r"
+		payload := parts[1]
+		if !strings.HasSuffix(payload, "\x1A") {
+			payload = strings.TrimRight(payload, "\r\n") + "\x1A"
+		}
+
+		if _, err := syscall.Write(fd, []byte(header)); err != nil {
+			return "", fmt.Errorf("failed to write CMGS header to %s: %w", d.devPath, err)
+		}
+
+		promptCtx, promptCancel := context.WithTimeout(ctx, 5*time.Second)
+		promptResp, gotPrompt, promptErr := readDevicePrompt(promptCtx, fd)
+		promptCancel()
+		if !gotPrompt {
+			_, _ = syscall.Write(fd, []byte{0x1B})
+			if promptErr != nil {
+				return promptResp, promptErr
+			}
+			return promptResp, fmt.Errorf("modem did not return SMS '>' prompt: %s", strings.TrimSpace(promptResp))
+		}
+
+		if _, err := syscall.Write(fd, []byte(payload)); err != nil {
+			_, _ = syscall.Write(fd, []byte{0x1B})
+			return "", fmt.Errorf("failed to write CMGS payload to %s: %w", d.devPath, err)
+		}
+
+		resp, err := readDeviceRawResponse(ctx, fd)
+		if err != nil {
+			_, _ = syscall.Write(fd, []byte{0x1B})
+		}
+		return resp, err
+	}
+
 	cleanCmd := strings.TrimSpace(cmd)
 	if !strings.HasSuffix(cleanCmd, "\r") && !strings.HasSuffix(cleanCmd, "\n") {
 		cleanCmd += "\r\n"
