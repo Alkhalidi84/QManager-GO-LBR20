@@ -41,6 +41,10 @@ export interface UseRecentActivitiesReturn {
   error: string | null;
   /** Manually trigger an immediate fetch and reset the poll timer */
   refresh: () => void;
+  /** Clear all buffered network events on the router */
+  clearEvents: () => Promise<void>;
+  /** True while clearing events */
+  isClearing: boolean;
 }
 
 export function useRecentActivities(
@@ -55,6 +59,7 @@ export function useRecentActivities(
   const [events, setEvents] = useState<NetworkEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
@@ -157,5 +162,29 @@ export function useRecentActivities(
     }
   }, [fetchEvents, pollInterval]);
 
-  return { events, isLoading, isRefreshing, error, refresh };
+  const clearEvents = useCallback(async () => {
+    setIsClearing(true);
+    try {
+      const response = await authFetch("/api/v1/telemetry/events", {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      if (!mountedRef.current) return;
+      setEvents([]);
+      setError(null);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const message =
+        err instanceof Error ? err.message : "Failed to clear events";
+      setError(message);
+    } finally {
+      if (mountedRef.current) {
+        setIsClearing(false);
+      }
+    }
+  }, []);
+
+  return { events, isLoading, isRefreshing, error, refresh, clearEvents, isClearing };
 }

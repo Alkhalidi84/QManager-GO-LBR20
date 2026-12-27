@@ -348,7 +348,7 @@ function ActivitiesSkeleton() {
 
 const RecentActivitiesComponent = () => {
   const { t } = useTranslation("dashboard");
-  const { events, isLoading, error } = useRecentActivities();
+  const { events, isLoading, error, clearEvents, isClearing } = useRecentActivities();
   const timeAgo = useTimeAgo();
   // ONE clock reading per render, shared by the label and the freshness gate,
   // so a row can never print "1h ago" while still being drawn as fresh.
@@ -536,9 +536,24 @@ const RecentActivitiesComponent = () => {
     );
   };
 
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      {chip}
+      <button
+        type="button"
+        onClick={() => void clearEvents()}
+        disabled={isClearing}
+        className="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-on-surface-variant transition-colors hover:border-cyan-400/40 hover:bg-cyan-500/12 hover:text-cyan-200 disabled:pointer-events-none disabled:opacity-50"
+      >
+        <MaterialSymbol name="delete_sweep" size={14} />
+        <span>{isClearing ? "Clearing..." : "Clear"}</span>
+      </button>
+    </div>
+  );
+
   return (
     <Card className={CARD_SHELL}>
-      {renderHeader(chip)}
+      {renderHeader(headerActions)}
       <CardContent className="px-0">
         {/* A stale list beats a blank card: when we still have events, the
             error is a notice ABOVE the transcript, not a replacement for it. */}

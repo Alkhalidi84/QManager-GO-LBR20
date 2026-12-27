@@ -237,3 +237,15 @@ func (h *TelemetryHistory) GetEvents(max int) []NetworkEventItem {
 	}
 	return result
 }
+
+// ClearEvents removes all buffered network events.
+func (h *TelemetryHistory) ClearEvents() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for i := range h.eventBuffer {
+		h.eventBuffer[i] = NetworkEventItem{}
+	}
+	h.eventHead = 0
+	h.eventCount = 0
+}

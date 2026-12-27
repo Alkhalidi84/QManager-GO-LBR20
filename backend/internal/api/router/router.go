@@ -168,6 +168,8 @@ func NewRouter(s AppServices) http.Handler {
 		// Protected Routes
 		api.Group(func(prot chi.Router) {
 			prot.Use(authH.Middleware)
+			prot.Delete("/telemetry/events", historyH.ClearEvents)
+			prot.Post("/telemetry/events/clear", historyH.ClearEvents)
 
 			// Auth Password Management
 			prot.Post("/auth/password", authH.ChangePassword)
@@ -322,6 +324,8 @@ func NewRouter(s AppServices) http.Handler {
 		cgi.Get("/at_cmd/fetch_signal_history.sh", historyH.FetchSignalHistory)
 		cgi.Get("/at_cmd/fetch_ping_history.sh", historyH.FetchPingHistory)
 		cgi.Get("/at_cmd/fetch_events.sh", historyH.FetchEvents)
+		cgi.Delete("/at_cmd/fetch_events.sh", historyH.ClearEvents)
+		cgi.Post("/at_cmd/clear_events.sh", historyH.ClearEvents)
 
 		// Auth
 		cgi.Get("/auth/check.sh", authH.Check)

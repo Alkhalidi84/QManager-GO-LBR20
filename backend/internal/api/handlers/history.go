@@ -51,3 +51,12 @@ func (h *HistoryHandler) FetchEvents(w http.ResponseWriter, r *http.Request) {
 	events := h.history.GetEvents(limit)
 	JSON(w, http.StatusOK, events)
 }
+
+// ClearEvents handles DELETE /api/v1/telemetry/events and POST /cgi-bin/quecmanager/at_cmd/clear_events.sh
+func (h *HistoryHandler) ClearEvents(w http.ResponseWriter, r *http.Request) {
+	h.history.ClearEvents()
+	JSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Recent activities cleared",
+	})
+}

@@ -47,26 +47,26 @@ func detectTTLInterface() string {
 }
 
 func applyNFTTTL(ttl, hl int) error {
-_ = exec.Command("nft", "delete", "table", "inet", "qmanager_ttl").Run()
-if ttl <= 0 && hl <= 0 {
-return nil
-}
-iface := detectTTLInterface()
-var rules strings.Builder
-rules.WriteString("table inet qmanager_ttl {\n")
-rules.WriteString("\tchain postrouting {\n")
-rules.WriteString("\t\ttype filter hook postrouting priority mangle; policy accept;\n")
-if ttl > 0 {
-rules.WriteString(fmt.Sprintf("\t\toifname \"%s\" ip ttl set %d\n", iface, ttl))
-}
-if hl > 0 {
-rules.WriteString(fmt.Sprintf("\t\toifname \"%s\" ip6 hoplimit set %d\n", iface, hl))
-}
-rules.WriteString("\t}\n")
-rules.WriteString("}\n")
-cmd := exec.Command("nft", "-f", "-")
-cmd.Stdin = strings.NewReader(rules.String())
-return cmd.Run()
+	_ = exec.Command("nft", "delete", "table", "inet", "qmanager_ttl").Run()
+	if ttl <= 0 && hl <= 0 {
+		return nil
+	}
+	iface := detectTTLInterface()
+	var rules strings.Builder
+	rules.WriteString("table inet qmanager_ttl {\n")
+	rules.WriteString("\tchain postrouting {\n")
+	rules.WriteString("\t\ttype filter hook postrouting priority mangle; policy accept;\n")
+	if ttl > 0 {
+		rules.WriteString(fmt.Sprintf("\t\toifname \"%s\" ip ttl set %d\n", iface, ttl))
+	}
+	if hl > 0 {
+		rules.WriteString(fmt.Sprintf("\t\toifname \"%s\" ip6 hoplimit set %d\n", iface, hl))
+	}
+	rules.WriteString("\t}\n")
+	rules.WriteString("}\n")
+	cmd := exec.Command("nft", "-f", "-")
+	cmd.Stdin = strings.NewReader(rules.String())
+	return cmd.Run()
 }
 
 // NewNetworkHandler creates a NetworkHandler.
