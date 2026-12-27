@@ -230,6 +230,17 @@ export function HardwareConsole({
               className="h-full w-full object-contain object-center select-none"
             />
 
+            {/* Volumetric upward ambient light halo cast by the Orbi top LED ring */}
+            <div
+              aria-hidden="true"
+              className={cn(
+                "qm-orbi-volumetric-halo transition-opacity duration-700 ease-in-out",
+                orbiLedState === "online" && "qm-orbi-halo-online",
+                orbiLedState === "syncing" && "qm-orbi-halo-syncing",
+                orbiLedState === "offline" && "qm-orbi-halo-offline",
+              )}
+            />
+
             {/* Official NETGEAR Orbi LBR20 top LED ring dynamic status glow */}
             <div
               aria-hidden="true"
@@ -261,12 +272,150 @@ export function HardwareConsole({
               </>
             )}
 
-            {/* Pixel-exact SVG leader lines for rear ports (SMA / WAN / LAN / Vertical Nano-SIM) & TX/RX bridge */}
+            {/* Pixel-exact SVG leader lines + bidirectional optical photon comets (TX / RX) */}
             <svg
               viewBox="0 0 1040 560"
               className="pointer-events-none absolute inset-0 h-full w-full select-none"
               aria-hidden="true"
             >
+              <defs>
+                {/* Calibrated S-curve fiber paths extracted from bridge alpha masks */}
+                <path
+                  id="qm-tx-fiber-path"
+                  d="M 391 299 C 455 312, 495 298, 529 289 C 565 279, 610 271, 667 275"
+                />
+                <path
+                  id="qm-rx-fiber-path"
+                  d="M 659 294 C 605 291, 565 299, 524 311 C 482 323, 440 328, 390 318"
+                />
+                <linearGradient id="qm-tx-comet-tail" x1="0%" y1="50%" x2="100%" y2="50%">
+                  <stop offset="0%" stopColor="#7C3AED" stopOpacity="0" />
+                  <stop offset="45%" stopColor="#A855F7" stopOpacity="0.68" />
+                  <stop offset="82%" stopColor="#E9D5FF" stopOpacity="0.96" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="1" />
+                </linearGradient>
+                <linearGradient id="qm-rx-comet-tail" x1="0%" y1="50%" x2="100%" y2="50%">
+                  <stop offset="0%" stopColor="#0891B2" stopOpacity="0" />
+                  <stop offset="45%" stopColor="#06B6D4" stopOpacity="0.7" />
+                  <stop offset="82%" stopColor="#A5F3FC" stopOpacity="0.96" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="1" />
+                </linearGradient>
+                <radialGradient id="qm-tx-arrival-glow">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                  <stop offset="35%" stopColor="#C084FC" stopOpacity="0.72" />
+                  <stop offset="100%" stopColor="#7C3AED" stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="qm-rx-arrival-glow">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                  <stop offset="35%" stopColor="#22D3EE" stopOpacity="0.72" />
+                  <stop offset="100%" stopColor="#06B6D4" stopOpacity="0" />
+                </radialGradient>
+                <filter id="qm-comet-bloom" x="-80%" y="-140%" width="260%" height="380%">
+                  <feGaussianBlur stdDeviation="3.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {/* High-contrast bidirectional photon comets along optical bridge */}
+              {reachable && (
+                <g style={{ mixBlendMode: "screen" }}>
+                  {/* Subtle glowing guide filaments */}
+                  <use
+                    href="#qm-tx-fiber-path"
+                    fill="none"
+                    stroke="#A855F7"
+                    strokeWidth="2.2"
+                    strokeOpacity={txActive ? 0.34 : 0.2}
+                  />
+                  <use
+                    href="#qm-rx-fiber-path"
+                    fill="none"
+                    stroke="#22D3EE"
+                    strokeWidth="2.2"
+                    strokeOpacity={rxActive ? 0.34 : 0.2}
+                  />
+
+                  {/* 3 staggered TX photon comets (Orbi -> EG18-EA, violet-white) */}
+                  {[0, 0.58, 1.16].map((delay, idx) => (
+                    <g
+                      key={`tx-comet-${idx}`}
+                      filter="url(#qm-comet-bloom)"
+                      opacity={txActive ? 1 : 0.78}
+                    >
+                      <rect
+                        x="-36"
+                        y="-2.4"
+                        width="38"
+                        height="4.8"
+                        rx="2.4"
+                        fill="url(#qm-tx-comet-tail)"
+                      />
+                      <circle cx="1.5" cy="0" r="3.4" fill="#FFFFFF" />
+                      <circle cx="1.5" cy="0" r="6.2" fill="#C084FC" opacity="0.45" />
+                      <animateMotion
+                        dur={txActive ? "1.65s" : "2.35s"}
+                        begin={`${delay}s`}
+                        repeatCount="indefinite"
+                        rotate="auto"
+                        calcMode="linear"
+                      >
+                        <mpath href="#qm-tx-fiber-path" />
+                      </animateMotion>
+                    </g>
+                  ))}
+
+                  {/* 3 staggered RX photon comets (EG18-EA -> Orbi, cyan-white) */}
+                  {[0.25, 0.8, 1.35].map((delay, idx) => (
+                    <g
+                      key={`rx-comet-${idx}`}
+                      filter="url(#qm-comet-bloom)"
+                      opacity={rxActive ? 1 : 0.78}
+                    >
+                      <rect
+                        x="-38"
+                        y="-2.5"
+                        width="40"
+                        height="5"
+                        rx="2.5"
+                        fill="url(#qm-rx-comet-tail)"
+                      />
+                      <circle cx="1.5" cy="0" r="3.5" fill="#FFFFFF" />
+                      <circle cx="1.5" cy="0" r="6.4" fill="#22D3EE" opacity="0.48" />
+                      <animateMotion
+                        dur={rxActive ? "1.5s" : "2.15s"}
+                        begin={`${delay}s`}
+                        repeatCount="indefinite"
+                        rotate="auto"
+                        calcMode="linear"
+                      >
+                        <mpath href="#qm-rx-fiber-path" />
+                      </animateMotion>
+                    </g>
+                  ))}
+
+                  {/* Subtle optical collar / chip arrival blooms */}
+                  <circle cx="667" cy="275" r="11" fill="url(#qm-tx-arrival-glow)">
+                    <animate
+                      attributeName="opacity"
+                      values="0.25;0.95;0.3"
+                      dur={txActive ? "1.65s" : "2.35s"}
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                  <circle cx="390" cy="318" r="11" fill="url(#qm-rx-arrival-glow)">
+                    <animate
+                      attributeName="opacity"
+                      values="0.25;0.95;0.3"
+                      dur={rxActive ? "1.5s" : "2.15s"}
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                </g>
+              )}
+
               {/* TX / RX directional micro indicators above/below optical bridge */}
               <text
                 x="530"

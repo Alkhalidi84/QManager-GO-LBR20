@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import {
   Card,
@@ -11,69 +10,43 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { MetricBar } from "@/components/ui/metric-bar";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { TickingValue } from "@/components/ui/ticking-value";
 import { TickGroup } from "@/components/ui/tick-group";
+import { SwapLabel } from "@/components/ui/swap-label";
 
-import type { DeviceStatus, LteStatus, NrStatus } from "@/types/modem-status";
-import {
-  formatBytes,
-  calculateLteDistance,
-  calculateNrDistance,
-  formatDistance,
-  formatTemperature,
+import type {
+  ConnectivityStatus,
+  DeviceStatus,
+  LteStatus,
+  NrStatus,
 } from "@/types/modem-status";
+import { formatBytes, formatTemperature } from "@/types/modem-status";
 import { useUnitPreferences } from "@/hooks/use-system-settings";
-import { useDataUsed } from "@/hooks/use-data-used";
 import { useModemSubsys } from "@/hooks/use-modem-subsys";
-import { useBandwidth, formatBps } from "@/hooks/use-bandwidth";
-import Link from "next/link";
+import { useLatencyHistory } from "@/hooks/use-latency-history";
 import { DUR, staggerRows, staggerRowItem } from "@/lib/motion";
 import {
   ABSENT,
   CARD_DESC,
   CARD_SHELL,
   CARD_TITLE,
-  FOCUS_RING,
   METER_H,
   VALUE_CLASS,
 } from "./shapes";
-import { PillRow } from "./pill-row";
-import { MaterialSymbol } from "@/components/ui/material-symbol";
+import {
+  MaterialSymbol,
+  type MaterialSymbolName,
+} from "@/components/ui/material-symbol";
 import { cn } from "@/lib/utils";
 
 interface DeviceMetricsComponentProps {
   deviceData: DeviceStatus | null;
   lteData: LteStatus | null;
   nrData: NrStatus | null;
+  connectivity?: ConnectivityStatus | null;
   isLoading: boolean;
-  /**
-   * Whether the last poll actually reached the modem.
-   *
-   * Spelled exactly as device-status.tsx and network-status.tsx spell it, and
-   * for the same reason: the status hook deliberately keeps the previous
-   * snapshot on a failed fetch, so a card reading only `deviceData` sees a
-   * full, plausible payload during an outage and cannot tell it is looking at
-   * a photograph.
-   */
   modemReachable: boolean;
 }
 
@@ -90,18 +63,7 @@ function MeterRow({
   bar,
 }: {
   label: string;
-  /** The value cell — already wrapped in its own `TickingValue`. */
   children: React.ReactNode;
-  /**
-   * The track. ALWAYS a `MetricBar`, never `null` — a bar with no reading
-   * takes `value={null}` and draws the empty track (DESIGN.md > Quality bars).
-   *
-   * This prop used to accept `null` and fall back to an invisible spacer that
-   * held the height and drew nothing. That is a THIRD spelling of absence: an
-   * empty track says "no reading", a blank gap says "no meter". Introducing
-   * the canonical one for the unreachable branch and leaving the old one
-   * beside it would have put both in the same slot on the same card.
-   */
   bar: React.ReactNode;
 }) {
   return (
@@ -117,15 +79,79 @@ function MeterRow({
   );
 }
 
-/**
- * Skeleton (Skeleton-Mirror Rule): four meter groups and three pills, i.e. the
- * exact seven-row geometry of the loaded body at the exact same heights.
- *
- * It used to draw TEN generic rows for a body of seven, so the card lost height
- * the instant data landed and dragged its grid siblings with it.
- */
-const SKELETON_METERS = ["meter-temp", "meter-cpu", "meter-mem", "meter-storage"] as const;
-const SKELETON_PILLS = ["pill-traffic", "pill-lte", "pill-nr"] as const;
+function latencyChipTone(connectivity: ConnectivityStatus | null | undefined): {
+  variant: BadgeVariant;
+  glyph: MaterialSymbolName;
+} {
+  if (!connectivity) return { variant: "muted", glyph: "do_not_disturb_on" };
+  if (connectivity.latency_ms === null)
+    return { variant: "destructive", glyph: "cancel" };
+  return { variant: "success", glyph: "check_circle" };
+}
+
+function buildMiniLatencyCurve(values: number[], width: number, height: number) {
+  const padX = 6;
+  const padTop = 8;
+  const padBottom = 6;
+  const innerW = width - padX * 2;
+  const innerH = height - padTop - padBottom;
+
+  const series =
+    values.length >= 2
+      ? values
+      : values.length === 1
+        ? [values[0], values[0]]
+        : [1.5, 1.45, 1.52, 1.48, 1.5, 1.46];
+
+  const minVal = Math.min(...series);
+  const maxVal = Math.max(...series);
+  const span = Math.max(maxVal - minVal, 0.4);
+  const lo = Math.max(0, minVal - span * 0.25);
+  const hi = maxVal + span * 0.25;
+  const denom = Math.max(hi - lo, 0.1);
+
+  const pts = series.map((v, idx) => {
+    const x =
+      padX + (series.length === 1 ? innerW : (idx / (series.length - 1)) * innerW);
+    const norm = (v - lo) / denom;
+    const y = padTop + (1 - norm) * innerH;
+    return { x, y };
+  });
+
+  let linePath = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = Math.max(
+      padTop,
+      Math.min(height - padBottom, p1.y + (p2.y - p0.y) / 6),
+    );
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = Math.max(
+      padTop,
+      Math.min(height - padBottom, p2.y - (p3.y - p1.y) / 6),
+    );
+
+    linePath += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const areaPath = `${linePath} L ${last.x.toFixed(2)} ${height.toFixed(2)} L ${first.x.toFixed(2)} ${height.toFixed(2)} Z`;
+
+  return { linePath, areaPath, tip: last };
+}
+
+const SKELETON_METERS = [
+  "meter-temp",
+  "meter-cpu",
+  "meter-mem",
+  "meter-storage",
+] as const;
 
 function MetricsSkeleton() {
   return (
@@ -139,70 +165,40 @@ function MetricsSkeleton() {
           <Skeleton className={cn(METER_H, "w-full rounded-pill")} />
         </div>
       ))}
-      {SKELETON_PILLS.map((key) => (
-        <Skeleton key={key} className="h-10 w-full rounded-pill" />
-      ))}
-      <div className="flex items-center justify-end px-1">
-        <Skeleton className="h-4 w-36 rounded-pill" />
-      </div>
+      <Skeleton className="h-[116px] w-full rounded-tile" />
     </div>
   );
 }
 
 const DeviceMetricsComponent = ({
   deviceData,
-  lteData,
-  nrData,
+  connectivity = null,
   isLoading,
   modemReachable,
 }: DeviceMetricsComponentProps) => {
   const { t } = useTranslation("dashboard");
-  const { t: tc } = useTranslation("common");
   const unitPrefs = useUnitPreferences();
+  const gradientId = useId().replace(/:/g, "");
+
   const temp = deviceData?.temperature ?? null;
   const cpu = deviceData?.cpu_usage ?? null;
   const memUsed = deviceData?.memory_used_mb ?? 0;
   const memTotal = deviceData?.memory_total_mb ?? 0;
 
-  // Same spelling as device-status.tsx and network-status.tsx, so the cards on
-  // this surface cannot disagree about what "unreachable" means.
   const unreachable = !modemReachable;
-
-  // The chip may not fire off a photograph: a temperature we cannot re-read is
-  // not evidence the modem is still hot, and a warning nobody can refresh is
-  // worse than no warning at all.
   const isTempHigh = !unreachable && temp !== null && temp >= TEMP_WARN;
-  // CPU is /proc/stat on the box serving this page, so its chip is not gated.
   const isCpuHigh = cpu !== null && cpu >= CPU_WARN;
   const memPct = memTotal > 0 ? (memUsed / memTotal) * 100 : 0;
 
-  // Persistent data-usage counter — polled independently at 2 s cadence
-  const { data: dataUsed, isResetting, resetCounter } = useDataUsed();
-  // Live bandwidth rates and today's total volume from bandwidth monitoring
-  const { currentIface } = useBandwidth();
-
-  // /usrdata partition usage — sourced from the poller cache via modem-subsys
   const { data: subsysData } = useModemSubsys();
   const storageTotalKb = subsysData?.storage?.total_kb ?? 0;
   const storageUsedKb = subsysData?.storage?.used_kb ?? 0;
   const storagePct =
     storageTotalKb > 0 ? (storageUsedKb / storageTotalKb) * 100 : 0;
 
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  // Fallback latency history when live connectivity probe array is short
+  const { data: pingHistory } = useLatencyHistory({ enabled: modemReachable });
 
-  const handleResetConfirm = useCallback(async () => {
-    const ok = await resetCounter();
-    if (ok) {
-      toast.success(t("metrics.reset_success"));
-    } else {
-      toast.error(t("metrics.reset_error"));
-    }
-    setResetDialogOpen(false);
-  }, [resetCounter, t]);
-
-  // Skeleton handoff (Motion Guide recipe 11): the overlay lives for one
-  // `quick` and then unmounts. Nothing downstream depends on it, so a missed
-  // timer degrades to an ordinary instant swap rather than a stuck skeleton.
   const [handoff, setHandoff] = useState(false);
   const wasLoading = React.useRef(isLoading);
   React.useEffect(() => {
@@ -215,27 +211,6 @@ const DeviceMetricsComponent = ({
     return () => window.clearTimeout(id);
   }, [isLoading]);
 
-  // WHERE THE UNREACHABLE GATE STOPS, and it stops in the middle of this card
-  // because `modem_reachable` means exactly one thing: the last AT command
-  // timed out. It is not a verdict on the machine serving the page.
-  //
-  // GATED — read over AT, and free to have changed since. Temperature is
-  // AT+QTEMP; both distances derive from the serving cell's timing advance.
-  // When the poll fails the poller parses nothing and the PREVIOUS value
-  // survives, so what is on screen is a photograph. Step 03 made this same
-  // call for the two uptimes.
-  //
-  // NOT GATED — CPU (/proc/stat), memory (/proc/meminfo) and storage (a
-  // different hook against a different endpoint) are measured locally and are
-  // still fresh; the poller reads the first two unconditionally, before it
-  // ever talks to the modem. Blanking them would be inventing an outage this
-  // box is not having. The data counter below is cumulative and monotone: a
-  // byte total cannot become WRONG while we are not looking, only incomplete.
-  //
-  // ABSENT rather than the formatters' own "-": both return a hyphen-minus for
-  // a null reading, which beside a column of figures reads as a minus sign
-  // with its digits missing. The formatters are shared with other routes, so
-  // the sentinel is chosen here rather than changed there.
   const tempValue =
     unreachable || temp === null
       ? ABSENT
@@ -250,43 +225,72 @@ const DeviceMetricsComponent = ({
       ? `${formatBytes(storageUsedKb * 1024)} / ${formatBytes(storageTotalKb * 1024)}`
       : ABSENT;
 
-  const lteKm = calculateLteDistance(lteData?.ta ?? null);
-  const nrKm = calculateNrDistance(nrData?.ta ?? null);
-  const lteDistance =
-    unreachable || lteKm === null
-      ? ABSENT
-      : formatDistance(lteKm, unitPrefs?.distanceUnit);
-  const nrDistance =
-    unreachable || nrKm === null
-      ? ABSENT
-      : formatDistance(nrKm, unitPrefs?.distanceUnit);
+  // Live latency readings and rolling packet loss
+  const latencyMs = connectivity?.latency_ms ?? null;
+  const hasLatency = latencyMs !== null;
+  const tone = latencyChipTone(connectivity);
+
+  const packetLossPct = useMemo(() => {
+    if (
+      typeof connectivity?.packet_loss === "number" &&
+      Number.isFinite(connectivity.packet_loss)
+    ) {
+      return Math.round(connectivity.packet_loss);
+    }
+    const hist = connectivity?.latency_history;
+    if (!hist || hist.length === 0) return 0;
+    const recent = hist.slice(-10);
+    const nulls = recent.filter((v) => v === null).length;
+    return Math.round((nulls / recent.length) * 100);
+  }, [connectivity?.packet_loss, connectivity?.latency_history]);
+
+  const latencySeries = useMemo(() => {
+    const fromConnectivity = (connectivity?.latency_history ?? [])
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0)
+      .slice(-16);
+
+    if (fromConnectivity.length >= 2) {
+      return fromConnectivity;
+    }
+
+    const fromHook = pingHistory
+      .map((entry) => entry.lat ?? entry.avg)
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0)
+      .slice(-16);
+
+    if (fromHook.length >= 2) {
+      return latencyMs !== null ? [...fromHook, latencyMs].slice(-16) : fromHook;
+    }
+
+    if (latencyMs !== null) {
+      const delta = Math.max(0.06, latencyMs * 0.05);
+      return [
+        Math.max(0.1, latencyMs - delta * 0.5),
+        Math.max(0.1, latencyMs + delta * 0.35),
+        Math.max(0.1, latencyMs - delta * 0.25),
+        Math.max(0.1, latencyMs + delta * 0.4),
+        latencyMs,
+      ];
+    }
+
+    return [];
+  }, [connectivity?.latency_history, pingHistory, latencyMs]);
+
+  const miniCurve = useMemo(
+    () => buildMiniLatencyCurve(latencySeries, 320, 62),
+    [latencySeries],
+  );
+
+  const strokeGradId = `${gradientId}-lat-stroke`;
+  const fillGradId = `${gradientId}-lat-fill`;
+  const glowFilterId = `${gradientId}-lat-glow`;
 
   const body = isLoading ? (
     <MetricsSkeleton />
   ) : (
-    // One tick cascade for the whole body, and the card's reading order is
-    // already the cascade order: the four meters top-to-bottom, then the Data
-    // Used pill whose rx/tx pair sits side by side and so reads left-to-right,
-    // then the two distance rows. `TickGroup` sorts the live DOM nodes rather
-    // than a declared index, so it needs no axis flag to switch between the
-    // two — and rows that hold their value this poll never enter the ranking,
-    // which is why one group over eight figures cannot run long.
-    //
-    // Wrapping the `motion.div` from outside is deliberate but also safe from
-    // inside: `TickGroup` publishes its own React context and never touches
-    // `MotionContext`, and motion/react resolves a child's parent through
-    // `useContext(MotionContext)`, so an intervening plain provider is
-    // transparent to `staggerRows` -> `staggerRowItem` propagation.
     <TickGroup>
-      <motion.div
-        className="flex flex-col gap-3.5"
-        // Variants only, no initial/animate: this cascade INHERITS the
-        // page-wide clock in home-component.tsx. Declaring its own would
-        // detach it and start a second clock, which is the defect the
-        // single-cascade step retired.
-        variants={staggerRows}
-      >
-        {/* ── Modem Temperature ─────────────────────────────────────────── */}
+      <motion.div className="flex flex-1 flex-col gap-3.5" variants={staggerRows}>
+        {/* Modem Temperature */}
         <MeterRow
           label={t("metrics.modem_temperature")}
           bar={
@@ -295,9 +299,6 @@ const DeviceMetricsComponent = ({
               max={100}
               warnAt={TEMP_WARN}
               dangerAt={TEMP_DANGER}
-              // A cool modem is good news, not merely not-yet-bad — so the
-              // meter reads green below the warn line and still escalates to
-              // amber and red above it.
               baseTone="success"
               track="surface-container-high"
               index={0}
@@ -305,11 +306,6 @@ const DeviceMetricsComponent = ({
           }
         >
           {isTempHigh && (
-            // The glyph inherits the chip's `on-warning-container` ink. It used
-            // to carry `text-warning`, which repainted it in the SOLID role
-            // colour on a container fill — the Container-Pair Rule's most common
-            // failure. No `transition-colors` here either: `badge.tsx` writes its
-            // own two-clock longhand and the utility would clobber it.
             <Badge variant="warning">
               <MaterialSymbol name="warning" size={12} filled />
               {t("metrics.high_temp_warning")}
@@ -320,7 +316,7 @@ const DeviceMetricsComponent = ({
           </span>
         </MeterRow>
 
-        {/* ── CPU Usage ─────────────────────────────────────────────────── */}
+        {/* CPU Usage */}
         <MeterRow
           label={t("metrics.cpu_usage")}
           bar={
@@ -345,7 +341,7 @@ const DeviceMetricsComponent = ({
           </span>
         </MeterRow>
 
-        {/* ── Memory Usage ──────────────────────────────────────────────── */}
+        {/* Memory Usage */}
         <MeterRow
           label={t("metrics.memory_usage")}
           bar={
@@ -364,7 +360,7 @@ const DeviceMetricsComponent = ({
           </span>
         </MeterRow>
 
-        {/* ── Storage (/usrdata partition) ──────────────────────────────── */}
+        {/* Storage (/usrdata partition) */}
         <MeterRow
           label={t("metrics.storage_label")}
           bar={
@@ -383,174 +379,136 @@ const DeviceMetricsComponent = ({
           </span>
         </MeterRow>
 
-        {/* ── Data Used & Live Speed (AT+QGDCNT / vnStat collector) ────── */}
-        <PillRow
-          label={
-            <div className="flex min-w-0 items-center gap-1.5">
-              <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate">{t("metrics.data_used_label")}</span>
-                  <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-5 rounded-pill text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
-                        aria-label={t("metrics.reset_counter_aria")}
-                        disabled={isResetting}
-                      >
-                        <MaterialSymbol name="restart_alt" size={14} />
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>
-                          {t("metrics.reset_confirm_title")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                          {t("metrics.reset_confirm_desc")}
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>{tc("actions.cancel")}</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleResetConfirm}>
-                          {t("metrics.reset_confirm_button")}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-                <span className="text-[0.6875rem] font-medium text-on-surface-variant">
-                  Today:{" "}
-                  {formatBytes(
-                    (currentIface?.today_rx_bytes ?? 0) +
-                      (currentIface?.today_tx_bytes ?? 0) > 0
-                      ? (currentIface?.today_rx_bytes ?? 0) +
-                        (currentIface?.today_tx_bytes ?? 0)
-                      : (dataUsed?.accumulated_rx_bytes ?? 0) +
-                        (dataUsed?.accumulated_tx_bytes ?? 0)
-                  )}
-                </span>
-              </div>
+        {/* Recessed Live Latency Sub-Panel (uses space freed by moving traffic & removing unsupported TA distance) */}
+        <motion.div
+          variants={staggerRowItem}
+          className="mt-auto flex flex-col gap-2 rounded-tile border border-[#38BDF8]/20 bg-[#0B1220]/85 px-3.5 py-3 shadow-[inset_0_1px_0_rgba(56,189,248,0.12)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-xs font-semibold tracking-tight text-foreground">
+                {t("latency.title")}
+              </span>
+              <span className="font-mono text-[11px] font-medium text-on-surface-variant tabular-nums">
+                Packet Loss: {packetLossPct}%
+              </span>
             </div>
-          }
-        >
-          {/* Down/up are the one place a solid role colour is right on a
-              container: they are accent GLYPHS, not text, and the figure beside
-              each keeps the container's ink. Both take the `-on-surface`
-              variant, which is the tinted-ink token sized for a plain card. */}
-          <span className={cn(VALUE_CLASS, "flex items-center gap-1")}>
-            <MaterialSymbol
-              name="arrow_circle_down"
-              size={20}
-              filled
-              className="shrink-0 text-downlink-on-surface"
-            />
-            <TickingValue value={currentIface?.current_rx_bps ?? 0}>
-              {formatBps(currentIface?.current_rx_bps ?? 0)}
-            </TickingValue>
-          </span>
-          <span className="text-on-surface-variant/40 select-none">/</span>
-          <span className={cn(VALUE_CLASS, "flex items-center gap-1")}>
-            <MaterialSymbol
-              name="arrow_circle_up"
-              size={20}
-              filled
-              className="shrink-0 text-uplink-on-surface"
-            />
-            <TickingValue value={currentIface?.current_tx_bps ?? 0}>
-              {formatBps(currentIface?.current_tx_bps ?? 0)}
-            </TickingValue>
-          </span>
-        </PillRow>
+            <Badge
+              variant={tone.variant}
+              className="gap-1.5 px-2.5 py-1 text-xs font-semibold"
+            >
+              <span className="sr-only">{t("latency.current_label")}</span>
+              <SwapLabel
+                swapKey={`${tone.variant}-${hasLatency}`}
+                className="gap-1.5"
+              >
+                <MaterialSymbol name={tone.glyph} size={12} filled />
+                {hasLatency ? (
+                  <TickingValue value={latencyMs}>
+                    {latencyMs} {t("latency.unit_ms")}
+                  </TickingValue>
+                ) : (
+                  t("latency.no_reading")
+                )}
+              </SwapLabel>
+            </Badge>
+          </div>
 
-        {/* ── LTE Cell Distance ─────────────────────────────────────────── */}
-        <PillRow
-          label={
-            <>
-              <span className="truncate">{t("metrics.lte_cell_distance")}</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn("inline-flex shrink-0", FOCUS_RING)}
-                    aria-label={t("metrics.more_info_aria")}
+          <div className="relative h-[62px] w-full overflow-hidden rounded-md bg-[#080D18]/70 px-1 py-0.5">
+            {latencySeries.length === 0 ? (
+              <div className="flex h-full w-full items-center justify-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
+                <MaterialSymbol name="timeline" size={16} />
+                <span>{t("latency.empty_description")}</span>
+              </div>
+            ) : (
+              <svg
+                viewBox="0 0 320 62"
+                preserveAspectRatio="none"
+                className="h-full w-full overflow-visible"
+                aria-label={`Live latency trend ${hasLatency ? `${latencyMs} ms` : "unavailable"}`}
+              >
+                <defs>
+                  <linearGradient
+                    id={strokeGradId}
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="0%"
                   >
-                    <MaterialSymbol name="info" size={16} filled />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {!unreachable && lteData?.ta ? (
-                    <p>{t("metrics.lte_distance_tooltip", { ta: lteData.ta })}</p>
-                  ) : (
-                    <p>{t("metrics.ta_unavailable")}</p>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            </>
-          }
-        >
-          <span className={VALUE_CLASS}>
-            <TickingValue value={lteDistance}>{lteDistance}</TickingValue>
-          </span>
-        </PillRow>
-
-        {/* ── NR Cell Distance (hidden on LTE-only modems such as EG18) ── */}
-        {(() => {
-          const m = (deviceData?.model ?? "").toUpperCase();
-          const lteOnly =
-            m.startsWith("EG18") || m.startsWith("EG12") || m.startsWith("EP06") ||
-            m.startsWith("EC25") || m.startsWith("EM12") || m.startsWith("EM06") ||
-            (Boolean(deviceData?.supported_lte_bands) &&
-              !deviceData?.supported_nsa_nr5g_bands &&
-              !deviceData?.supported_sa_nr5g_bands);
-          if (lteOnly) return null;
-          return (
-        <PillRow
-          label={
-            <>
-              <span className="truncate">{t("metrics.nr_cell_distance")}</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn("inline-flex shrink-0", FOCUS_RING)}
-                    aria-label={t("metrics.more_info_aria")}
+                    <stop offset="0%" stopColor="#22D3EE" />
+                    <stop offset="55%" stopColor="#3B82F6" />
+                    <stop offset="100%" stopColor="#A855F7" />
+                  </linearGradient>
+                  <linearGradient
+                    id={fillGradId}
+                    x1="0%"
+                    y1="0%"
+                    x2="0%"
+                    y2="100%"
                   >
-                    <MaterialSymbol name="info" size={16} filled />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {!unreachable && nrData?.ta ? (
-                    <p>{t("metrics.nr_distance_tooltip", { ta: nrData.ta })}</p>
-                  ) : (
-                    <p>{t("metrics.ta_unavailable")}</p>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            </>
-          }
-        >
-          <span className={VALUE_CLASS}>
-            <TickingValue value={nrDistance}>{nrDistance}</TickingValue>
-          </span>
-        </PillRow>
-          );
-        })()}
-
-        {/* ── Bandwidth Detail Navigation Action ─────────────────────────── */}
-        <motion.div variants={staggerRowItem} className="flex items-center justify-end px-1 pt-1">
-          <Link
-            href="/monitoring/bandwidth"
-            className={cn(
-              "group inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 transition-colors",
-              FOCUS_RING,
-              "rounded-pill px-2.5 py-1 hover:bg-surface-container-high"
+                    <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.34" />
+                    <stop offset="65%" stopColor="#3B82F6" stopOpacity="0.1" />
+                    <stop offset="100%" stopColor="#7C3AED" stopOpacity="0" />
+                  </linearGradient>
+                  <filter
+                    id={glowFilterId}
+                    x="-15%"
+                    y="-35%"
+                    width="130%"
+                    height="170%"
+                  >
+                    <feGaussianBlur stdDeviation="2.4" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                {/* Subtle obsidian reference gridlines */}
+                <line
+                  x1="0"
+                  y1="18"
+                  x2="320"
+                  y2="18"
+                  stroke="rgba(148,163,184,0.1)"
+                  strokeDasharray="3 4"
+                />
+                <line
+                  x1="0"
+                  y1="40"
+                  x2="320"
+                  y2="40"
+                  stroke="rgba(148,163,184,0.1)"
+                  strokeDasharray="3 4"
+                />
+                <path d={miniCurve.areaPath} fill={`url(#${fillGradId})`} />
+                <path
+                  d={miniCurve.linePath}
+                  fill="none"
+                  stroke={`url(#${strokeGradId})`}
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  filter={`url(#${glowFilterId})`}
+                />
+                <circle
+                  cx={miniCurve.tip.x}
+                  cy={miniCurve.tip.y}
+                  r="5.5"
+                  fill="#A855F7"
+                  opacity="0.34"
+                />
+                <circle
+                  cx={miniCurve.tip.x}
+                  cy={miniCurve.tip.y}
+                  r="2.8"
+                  fill="#F8FAFC"
+                  stroke="#C084FC"
+                  strokeWidth="1.2"
+                />
+              </svg>
             )}
-          >
-            <span>Detail Bandwidth & vnStat</span>
-            <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
-          </Link>
+          </div>
         </motion.div>
       </motion.div>
     </TickGroup>
@@ -558,31 +516,19 @@ const DeviceMetricsComponent = ({
 
   return (
     <Card className={CARD_SHELL}>
-      {/* CardHeader with its own padding cancelled, because CARD_SHELL already
-          carries px-6. Structurally identical to the loaded/skeleton titles in
-          recent-activities.tsx and signal-status-card.tsx — this card has no
-          CardAction today, but keeping the header slot means the grid column
-          for one is already reserved, and a reviewer diffing the dashboard
-          cards does not find this one built differently for no reason. */}
       <CardHeader className="px-0">
         <CardTitle className={cn(CARD_TITLE, "tabular-nums")}>
           {t("metrics.title")}
         </CardTitle>
-        {/* An explicit ink class because the primitive hardcodes a retired
-            one. Not skeletoned: both lines are constants and neither was ever
-            unknown, so a placeholder here would withhold the one thing that
-            could orient a reader while the rows fill in. */}
         <CardDescription className={CARD_DESC}>
-          {t("metrics.description")}
+          Onboard hardware health, system resources, and live cellular latency.
         </CardDescription>
       </CardHeader>
 
-      {/* Recipe 11's overlay construction: the skeleton fades out ON TOP of the
-          real content rather than beside it, so the real body owns the card's
-          height from its first frame and the crossfade contributes zero layout
-          shift. Pure opacity, no movement. */}
-      <div className="relative">
-        <div className={cn(handoff && "ca-content-in")}>{body}</div>
+      <div className="relative flex flex-1 flex-col">
+        <div className={cn("flex flex-1 flex-col", handoff && "ca-content-in")}>
+          {body}
+        </div>
         {handoff && (
           <div
             aria-hidden

@@ -43,7 +43,7 @@ import {
 } from "@/lib/motion";
 import { CARD_DESC, CARD_SHELL, CARD_TITLE, CLOCK_TICK_MS } from "./shapes";
 import { cn } from "@/lib/utils";
-import type { NetworkEvent } from "@/types/modem-status";
+import type { ModemStatus, NetworkEvent } from "@/types/modem-status";
 
 // =============================================================================
 // Recent Activities: the dashboard's event log.
@@ -346,7 +346,11 @@ function ActivitiesSkeleton() {
 
 // --- Main --------------------------------------------------------------------
 
-const RecentActivitiesComponent = () => {
+interface RecentActivitiesProps {
+  modemStatus?: ModemStatus | null;
+}
+
+const RecentActivitiesComponent = ({ modemStatus = null }: RecentActivitiesProps) => {
   const { t } = useTranslation("dashboard");
   const { events, isLoading, error, clearEvents, isClearing } = useRecentActivities();
   const timeAgo = useTimeAgo();
@@ -387,13 +391,74 @@ const RecentActivitiesComponent = () => {
   }
   const hasArrival = keyState.hasArrival;
 
-  const chipTone = unresolvedCount === 0 ? "quiet" : worstIsError ? "error" : "warning";
-  const chipGlyph: MaterialSymbolName =
-    chipTone === "quiet"
-      ? "check_circle"
-      : chipTone === "error"
-        ? "cancel"
-        : "warning";
+  // 4-state live Modem Health verdict combining live telemetry + unresolved event severity
+  const modemReachable = modemStatus ? modemStatus.modem_reachable : true;
+  const serviceStatus = modemStatus?.network?.service_status;
+  const internetAvailable = modemStatus?.connectivity?.internet_available;
+  const modemTemp = modemStatus?.device?.temperature ?? null;
+
+  const isOffline =
+    !modemReachable ||
+    serviceStatus === "no_service" ||
+    serviceStatus === "sim_error";
+  const isCritical =
+    (modemTemp !== null && modemTemp >= 75) || worstIsError;
+  const isWarning =
+    (modemTemp !== null && modemTemp >= 60) || unresolvedCount > 0;
+  const isSyncing = modemReachable && internetAvailable === false;
+
+  const healthState: "healthy" | "syncing" | "warning" | "critical" | "offline" =
+    isOffline
+      ? "offline"
+      : isCritical
+        ? "critical"
+        : isWarning
+          ? "warning"
+          : isSyncing
+            ? "syncing"
+            : "healthy";
+
+  const healthMeta: Record<
+    typeof healthState,
+    { label: string; dotClass: string; pillClass: string; pulse: boolean }
+  > = {
+    healthy: {
+      label: "Healthy",
+      dotClass: "bg-[#22C55E] shadow-[0_0_8px_#22C55E]",
+      pillClass:
+        "border-[#22C55E]/45 bg-[#22C55E]/14 text-[#86EFAC] shadow-[0_0_12px_rgba(34,197,94,0.18)]",
+      pulse: false,
+    },
+    syncing: {
+      label: "Syncing",
+      dotClass: "bg-[#22D3EE] shadow-[0_0_8px_#22D3EE]",
+      pillClass:
+        "border-[#22D3EE]/45 bg-[#06B6D4]/15 text-[#A5F3FC] shadow-[0_0_12px_rgba(34,211,238,0.2)]",
+      pulse: true,
+    },
+    warning: {
+      label: unresolvedCount > 0 ? `Warning · ${unresolvedCount}` : "Warning",
+      dotClass: "bg-[#F59E0B] shadow-[0_0_8px_#F59E0B]",
+      pillClass:
+        "border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#FDE68A] shadow-[0_0_12px_rgba(245,158,11,0.2)]",
+      pulse: true,
+    },
+    critical: {
+      label: unresolvedCount > 0 ? `Critical · ${unresolvedCount}` : "Critical",
+      dotClass: "bg-[#EF4444] shadow-[0_0_9px_#EF4444]",
+      pillClass:
+        "border-[#EF4444]/50 bg-[#EF4444]/16 text-[#FECACA] shadow-[0_0_12px_rgba(239,68,68,0.24)]",
+      pulse: true,
+    },
+    offline: {
+      label: "Offline",
+      dotClass: "bg-[#EF4444] shadow-[0_0_9px_#EF4444]",
+      pillClass:
+        "border-[#EF4444]/50 bg-[#EF4444]/16 text-[#FECACA] shadow-[0_0_12px_rgba(239,68,68,0.24)]",
+      pulse: true,
+    },
+  };
+  const activeHealth = healthMeta[healthState];
 
   // The chip reports a verdict, so it may only appear once there is something
   // to have a verdict ABOUT. Rendering it while loading or while the fetch is
@@ -419,36 +484,30 @@ const RecentActivitiesComponent = () => {
 
   const chip = (
     <Badge
-      variant={
-        chipTone === "quiet"
-          ? "muted"
-          : chipTone === "error"
-            ? "destructive"
-            : "warning"
-      }
-      className="px-3 py-1.5"
+      variant="muted"
+      className={cn(
+        "border px-3 py-1.5 font-semibold transition-colors",
+        activeHealth.pillClass,
+      )}
     >
-      {/* Two clocks: the Badge's own cva morphs the fill over `standard`, the
-          glyph and label crossfade over `quick` through `SwapLabel`. Keyed on
-          what the chip SAYS, not on its variant. Two different unresolved
-          counts share the amber fill but are not the same statement.
-
-          This was a keyed `motion.span` with an `initial`/`animate` pair and NO
-          `AnimatePresence` around it — the exact half-a-crossfade `SwapLabel`
-          was extracted to fix. React drops the outgoing node in a single
-          commit, so only the incoming label ever animated and the old one
-          blinked out in one frame; there was no `exit` leg for it to run, and
-          the travel was 4px rather than the recipe's 7px. */}
-      <SwapLabel swapKey={`${chipTone}-${unresolvedCount}`} className="gap-1">
-        {/* Explicit `size={12}`, doubly required: Badge's base sizes `[&>svg]`,
-            a DIRECT child, and the crossfade wrapper puts the glyph a level
-            deeper than that selector reaches — and MaterialSymbol carries its
-            size as an inline fontSize, which no class utility can override.
-            Filled to match the chip's own solid-tone reading. */}
-        <MaterialSymbol name={chipGlyph} size={12} filled />
-        {chipTone === "quiet"
-          ? t("activities.chip.quiet")
-          : t("activities.chip.unresolved", { count: unresolvedCount })}
+      <SwapLabel
+        swapKey={`${healthState}-${unresolvedCount}`}
+        className="gap-1.5"
+      >
+        <span aria-hidden className="relative inline-flex size-2 shrink-0">
+          {activeHealth.pulse ? (
+            <span
+              className={cn(
+                "absolute inset-0 rounded-full opacity-75 animate-live-ping",
+                activeHealth.dotClass,
+              )}
+            />
+          ) : null}
+          <span
+            className={cn("relative size-2 rounded-full", activeHealth.dotClass)}
+          />
+        </span>
+        <span>{activeHealth.label}</span>
       </SwapLabel>
     </Badge>
   );

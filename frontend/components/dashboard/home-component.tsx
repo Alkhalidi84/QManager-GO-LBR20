@@ -186,6 +186,7 @@ const HomeComponent = () => {
             deviceData={data?.device ?? null}
             lteData={data?.lte ?? null}
             nrData={data?.nr ?? null}
+            connectivity={data?.connectivity ?? null}
             isLoading={isLoading}
             modemReachable={data?.modem_reachable ?? false}
           />
@@ -205,7 +206,7 @@ const HomeComponent = () => {
 
       {/* Row 8: Compact Recent Activities Footer Strip */}
       <motion.div className={BAND.FULL} variants={staggerItem}>
-        <RecentActivitiesComponent />
+        <RecentActivitiesComponent modemStatus={data} />
       </motion.div>
     </motion.div>
   );
