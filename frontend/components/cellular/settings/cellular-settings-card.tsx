@@ -316,15 +316,21 @@ export function CellularSettingsCard({
 
   const rowDirty = (key: WritableSettingKey) => dirtyFields.has(key);
 
+  const isSingleSimHardware = isLteOnlyModem && form.dualSlot === null;
+
   const simRows: RowDef[] = [
-    {
-      key: "sim_slot",
-      label: t(`${K}.rows.sim_slot.label`),
-      consequence: t(`${K}.rows.sim_slot.consequence`),
-      options: simSlotOptions,
-      value: String(draft.sim_slot),
-      onValueChange: (next) => setField("sim_slot", Number(next) as SimSlot),
-    },
+    ...(!isSingleSimHardware
+      ? [
+          {
+            key: "sim_slot" as const,
+            label: t(`${K}.rows.sim_slot.label`),
+            consequence: t(`${K}.rows.sim_slot.consequence`),
+            options: simSlotOptions,
+            value: String(draft.sim_slot),
+            onValueChange: (next: string) => setField("sim_slot", Number(next) as SimSlot),
+          },
+        ]
+      : []),
     // SIM hot-swap detection is binary (on/off), same as every other row on
     // this card is a closed set of named states — so it takes the same
     // SegmentedField the rest of the card uses, not a bare Switch. A Switch
@@ -386,7 +392,8 @@ export function CellularSettingsCard({
   const rows = section === "sim" ? simRows : networkRows;
 
   return (
-    <Card className={cn(CARD_SHELL)}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED]/80 via-[#38BDF8]/70 to-[#8B5CF6]/80" />
       <CardHeader className={CARD_PAD}>
         <CardTitle className={CARD_TITLE}>{t(`${HEADER}.title`)}</CardTitle>
         <CardDescription className="min-w-0">

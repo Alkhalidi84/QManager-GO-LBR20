@@ -13,6 +13,7 @@ import { useCellularSettings } from "@/hooks/use-cellular-settings";
 import { useModemStatus } from "@/hooks/use-modem-status";
 
 import CellularSettingsCard from "./cellular-settings-card";
+import { EG18RadioTuningCard } from "./eg18-radio-tuning-card";
 import LiveStateStrip from "./live-state-strip";
 import PendingSaveBar from "./pending-save-bar";
 import RateCeilingDisclosure from "./rate-ceiling-disclosure";
@@ -83,6 +84,24 @@ const CellularSettingsComponent = () => {
   // The save bar's "saved" flash. Owned here (not by either settings card)
   // because the bar is shared — see the header comment.
   const [saved, setSaved] = React.useState(false);
+  const [tuningRefresh, setTuningRefresh] = React.useState(0);
+
+  const modemModelUpper = (status?.device?.model ?? "").toUpperCase();
+  const isLteOnlyModem =
+    modemModelUpper.startsWith("EG18") ||
+    modemModelUpper.startsWith("EG12") ||
+    modemModelUpper.startsWith("EP06") ||
+    modemModelUpper.startsWith("EC25") ||
+    modemModelUpper.startsWith("EM12") ||
+    modemModelUpper.startsWith("EM06") ||
+    (Boolean(status?.device?.supported_lte_bands) &&
+      !status?.device?.supported_nsa_nr5g_bands &&
+      !status?.device?.supported_sa_nr5g_bands);
+
+  const handleReread = () => {
+    void form.refresh();
+    setTuningRefresh((n) => n + 1);
+  };
   const savedTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(
     () => () => {
@@ -107,8 +126,37 @@ const CellularSettingsComponent = () => {
   return (
     <div className={PAGE_ROOT}>
       <CellularPageHeader
-        title={t(`${K}.page.title`)}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>{t(`${K}.page.title`)}</span>
+            {isLteOnlyModem ? (
+              <span className="inline-flex items-center rounded-full border border-cyan-400/35 bg-cyan-500/12 px-2.5 py-0.5 text-xs font-semibold tracking-normal text-cyan-300">
+                4G LTE · {status?.device?.model?.trim() || "EG18-EA"}
+              </span>
+            ) : null}
+          </span>
+        }
         description={t(`${K}.page.description`)}
+        actions={
+          form.changeCount === 0 && !form.isSaving ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleReread}
+                className={PILL_ACTION}
+              >
+                <MaterialSymbol name="refresh" size={16} />
+                {t(`${K}.footer.reread`)}
+              </Button>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Synced
+              </span>
+            </>
+          ) : null
+        }
       />
 
       {form.error && !form.isLoading ? (
@@ -160,6 +208,8 @@ const CellularSettingsComponent = () => {
             // that cannot report the slots at all — the tile omits the caption
             // rather than inventing a placeholder for it.
             dualSlot={form.dualSlot}
+            isLteOnly={isLteOnlyModem}
+            ambr={form.ambr}
           />
         </motion.div>
 
@@ -167,14 +217,16 @@ const CellularSettingsComponent = () => {
             provenance line. Two bands rather than one card because the hero
             these replace held both clocks and needed a footnote to apologise
             for it. */}
-        <motion.div variants={staggerItem}>
-          <RateCeilingDisclosure
-            ambr={form.ambr}
-            ambrLoading={form.isLoading}
-            ambrError={form.error}
-            networkType={status?.network.type ?? ""}
-          />
-        </motion.div>
+        {!isLteOnlyModem ? (
+          <motion.div variants={staggerItem}>
+            <RateCeilingDisclosure
+              ambr={form.ambr}
+              ambrLoading={form.isLoading}
+              ambrError={form.error}
+              networkType={status?.network.type ?? ""}
+            />
+          </motion.div>
+        ) : null}
 
         {/* Nested cascade container: it inherits `visible` from its parent and
             must NOT declare its own initial/animate, or it detaches from the
@@ -225,25 +277,9 @@ const CellularSettingsComponent = () => {
           />
         </div>
 
-        {/* The resting footer. Only shown when nothing is pending — otherwise
-            the save bar owns this slot and two status lines would contradict
-            each other. */}
-        {form.changeCount === 0 && !form.isSaving ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={form.refresh}
-              className={PILL_ACTION}
-            >
-              <MaterialSymbol name="refresh" size={17} />
-              {t(`${K}.footer.reread`)}
-            </Button>
-            <span className="text-on-surface-variant text-xs">
-              {t(`${K}.footer.in_sync`)}
-            </span>
-          </div>
-        ) : null}
+        <motion.div variants={staggerItem}>
+          <EG18RadioTuningCard refreshTrigger={tuningRefresh} />
+        </motion.div>
       </motion.div>
     </div>
   );

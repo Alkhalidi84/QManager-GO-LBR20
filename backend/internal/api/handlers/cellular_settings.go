@@ -183,7 +183,13 @@ func (h *CellularSettingsHandler) GetSettings(w http.ResponseWriter, r *http.Req
 			parts := strings.Split(line, ",")
 			if len(parts) >= 2 {
 				if val, err := strconv.Atoi(strings.TrimSpace(parts[1])); err == nil {
-					settings.RoamPref = val
+					// EG18-EA roamservice: 1=Home only, 2=Roam/Any, 255=Auto/Any.
+					// Normalize 2 -> 255 so the UI's "Any network" option matches.
+					if val == 2 {
+						settings.RoamPref = 255
+					} else {
+						settings.RoamPref = val
+					}
 				}
 			}
 		} else if strings.HasPrefix(line, `+QNWPREFCFG: "roam_pref"`) {
@@ -522,8 +528,17 @@ func (h *CellularSettingsHandler) ApplySettings(w http.ResponseWriter, r *http.R
 	if req.RoamPref != nil {
 		roamPref := *req.RoamPref
 		if _, err := h.engine.Exec(fmt.Sprintf(`AT+QNWPREFCFG="roam_pref",%d`, roamPref)); err != nil {
-			if _, legErr := h.engine.Exec(fmt.Sprintf(`AT+QCFG="roamservice",%d,1`, roamPref)); legErr != nil {
-				failedFields = append(failedFields, "roam_pref")
+			// EG18-EA roamservice accepts 1 (Home only), 2 (Any/Roam), 255 (Auto).
+			egVal := roamPref
+			if roamPref == 255 || roamPref == 3 {
+				egVal = 2
+			}
+			if _, legErr := h.engine.Exec(fmt.Sprintf(`AT+QCFG="roamservice",%d,1`, egVal)); legErr != nil {
+				if _, legErr2 := h.engine.Exec(fmt.Sprintf(`AT+QCFG="roamservice",%d,1`, roamPref)); legErr2 != nil {
+					failedFields = append(failedFields, "roam_pref")
+				} else {
+					appliedFields = append(appliedFields, "roam_pref")
+				}
 			} else {
 				appliedFields = append(appliedFields, "roam_pref")
 			}

@@ -9,7 +9,7 @@ import type { MaterialSymbolName } from "@/components/ui/material-symbol";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TILE_SHAPE } from "@/components/cellular/tile-shape";
 import { cn } from "@/lib/utils";
-import type { DualSlotEntry } from "@/types/cellular-settings";
+import type { AmbrData, DualSlotEntry } from "@/types/cellular-settings";
 import { networkTypeLabel } from "@/types/modem-status";
 import type { CarrierComponent, ModemStatus } from "@/types/modem-status";
 
@@ -270,6 +270,8 @@ export interface LiveStateStripProps {
    * answer the query, and the caption is omitted rather than rendered empty.
    */
   dualSlot: DualSlotEntry[] | null;
+  isLteOnly?: boolean;
+  ambr?: AmbrData | null;
 }
 
 export function LiveStateStrip({
@@ -278,6 +280,8 @@ export function LiveStateStrip({
   statusError,
   isStale,
   dualSlot,
+  isLteOnly = false,
+  ambr = null,
 }: LiveStateStripProps) {
   const { t } = useTranslation("cellular");
 
@@ -404,7 +408,7 @@ export function LiveStateStrip({
                   {t(`${SIM_STATUS_GROUP}.${simStatus}`)}
                 </Badge>
               }
-              caption={peerSlot ? <SlotChip entry={peerSlot} /> : null}
+              caption={peerSlot ? <SlotChip entry={peerSlot} /> : isLteOnly ? "Single Slot" : null}
             />
 
             <Tile
@@ -424,7 +428,13 @@ export function LiveStateStrip({
               eyebrow={t(`${K}.strip.data_path`)}
               value={apn ?? t(`${K}.readout.no_apn`)}
               mono={apn !== null}
-              caption={ipCaption}
+              caption={
+                isLteOnly
+                  ? ambr?.lte?.length && (ambr.lte[0].dl_kbps > 0 || ambr.lte[0].ul_kbps > 0)
+                    ? `${ipCaption} · ${Math.round(ambr.lte[0].dl_kbps / 1000)}/${Math.round(ambr.lte[0].ul_kbps / 1000)} Mbps AMBR`
+                    : `${ipCaption} · AMBR Active`
+                  : ipCaption
+              }
             />
           </>
         ) : failed ? (
