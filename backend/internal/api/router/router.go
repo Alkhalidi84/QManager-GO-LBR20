@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -487,13 +488,23 @@ func NewRouter(s AppServices) http.Handler {
 	r.Handle("/locales-packs/*", localesServer)
 	r.Handle("/locales-packs", localesServer)
 
-	// Embedded Static Frontend
+	// Embedded Static Frontend (gzip-compressed + immutable caching for instant loads on ARMv7)
 	staticContent, err := fs.Sub(s.DistFS, "dist")
 	if err == nil {
 		fileServer := http.FileServer(http.FS(staticContent))
-		r.Handle("/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		staticHandler := middleware.Compress(5)(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			p := req.URL.Path
+			switch {
+			case strings.HasPrefix(p, "/_next/static/"):
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			case strings.HasSuffix(p, ".webp") || strings.HasSuffix(p, ".woff2") || strings.HasSuffix(p, ".svg") || strings.HasSuffix(p, ".png") || strings.HasSuffix(p, ".ico"):
+				w.Header().Set("Cache-Control", "public, max-age=86400")
+			default:
+				w.Header().Set("Cache-Control", "no-cache")
+			}
 			fileServer.ServeHTTP(w, req)
 		}))
+		r.Handle("/*", staticHandler)
 	}
 
 	return r
