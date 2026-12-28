@@ -119,6 +119,7 @@ func NewRouter(s AppServices) http.Handler {
 	publicH := handlers.NewPublicHandler(s.Poller, s.ConfigMgr, s.Identity)
 	watchdogH := handlers.NewWatchdogHandler(s.ConfigMgr, s.Watchdog)
 	alertsH := handlers.NewAlertsHandler()
+	alertsH.SetEngine(s.Engine)
 	simRegH := handlers.NewSimRegistryHandler(filepath.Join(configDir, "known_sims.json"), s.Poller)
 	sysH := handlers.NewSystemHandler(s.Identity, s.ConfigMgr, s.Poller)
 	sshH := handlers.NewSSHHandler(s.SSHManager)

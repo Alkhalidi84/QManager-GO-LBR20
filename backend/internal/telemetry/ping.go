@@ -2,8 +2,10 @@ package telemetry
 
 import (
 	"fmt"
+	"io"
 	"math"
 	"net"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -341,6 +343,13 @@ func (p *PingProber) probeTarget() PingSample {
 			elapsed = float64(time.Since(startDirect).Microseconds()) / 1000.0
 			success = true
 			_ = connDirect.Close()
+			// If a public IP responds in <5ms, a local transparent proxy (e.g., TPROXY/CoreTunnel)
+			// terminated the TCP handshake locally; measure real end-to-end RTT via lightweight HTTP HEAD.
+			if elapsed < 5.0 {
+				if httpMs, ok := probeHTTPLatency(dialTimeout); ok {
+					elapsed = httpMs
+				}
+			}
 		} else {
 			// 3. Fallback: Direct TCP HTTPS (port 443) when port 53 is blocked by ISP/TPROXY
 			if port != "443" {
@@ -418,6 +427,46 @@ func parsePingOutput(out string) (float64, bool) {
 						return avg, true
 					}
 				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// probeHTTPLatency measures end-to-end RTT through local transparent proxies (TPROXY)
+// using a lightweight HTTP HEAD request without TLS handshake overhead.
+func probeHTTPLatency(timeout time.Duration) (float64, bool) {
+	if timeout < 1500*time.Millisecond {
+		timeout = 1500 * time.Millisecond
+	}
+	client := &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			DisableKeepAlives: true,
+			DialContext: (&net.Dialer{
+				Timeout: timeout,
+			}).DialContext,
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	for _, probeURL := range []string{"http://cp.cloudflare.com/generate_204", "http://1.1.1.1/cdn-cgi/trace"} {
+		req, err := http.NewRequest(http.MethodHead, probeURL, nil)
+		if err != nil {
+			continue
+		}
+		start := time.Now()
+		resp, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 200 && resp.StatusCode < 400 {
+			ms := float64(time.Since(start).Microseconds()) / 1000.0
+			if ms > 0 {
+				return ms, true
 			}
 		}
 	}

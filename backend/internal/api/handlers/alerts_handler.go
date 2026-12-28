@@ -1,12 +1,18 @@
 package handlers
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/smtp"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
+	"qmanager/internal/atengine"
 	"qmanager/internal/platform"
 )
 
@@ -23,6 +29,7 @@ type AlertsConfig struct {
 // AlertsHandler handles GET/POST /cgi-bin/quecmanager/monitoring/alerts.sh
 type AlertsHandler struct {
 	mu         sync.Mutex
+	engine     *atengine.Engine
 	sms        map[string]interface{}
 	email      map[string]interface{}
 	discord    map[string]interface{}
@@ -69,6 +76,13 @@ func NewAlertsHandler() *AlertsHandler {
 	}
 	h.loadConfigLocked()
 	return h
+}
+
+// SetEngine attaches the live AT engine for real SMS alert delivery.
+func (h *AlertsHandler) SetEngine(eng *atengine.Engine) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.engine = eng
 }
 
 func (h *AlertsHandler) loadConfigLocked() {
@@ -141,10 +155,127 @@ func (h *AlertsHandler) LoadConfig() error {
 	return nil
 }
 
+func mapStr(m map[string]interface{}, key string) string {
+	if m == nil {
+		return ""
+	}
+	if s, ok := m[key].(string); ok {
+		return strings.TrimSpace(s)
+	}
+	return ""
+}
+
+func sanitizeChannelForResponse(src map[string]interface{}, secretKeys ...string) map[string]interface{} {
+	out := make(map[string]interface{}, len(src))
+	secretSet := make(map[string]bool, len(secretKeys))
+	for _, k := range secretKeys {
+		secretSet[k] = true
+	}
+	for k, v := range src {
+		if secretSet[k] {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+func (h *AlertsHandler) sendRealSMS(ctx context.Context, eng *atengine.Engine, phone, msg string) error {
+	if eng == nil {
+		return fmt.Errorf("AT engine unavailable")
+	}
+	if phone == "" {
+		return fmt.Errorf("recipient phone number is empty")
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if _, err := eng.ExecContext(reqCtx, "AT+CMGF=1"); err != nil {
+		return fmt.Errorf("AT+CMGF=1 failed: %w", err)
+	}
+	cmgsCmd := fmt.Sprintf("AT+CMGS=\"%s\"\r%s\x1A", phone, msg)
+	if _, err := eng.ExecContext(reqCtx, cmgsCmd); err != nil {
+		return fmt.Errorf("AT+CMGS failed: %w", err)
+	}
+	return nil
+}
+
+func sendRealEmail(sender, recipient, appPassword, subject, body string) error {
+	if sender == "" || recipient == "" || appPassword == "" {
+		return fmt.Errorf("email sender, recipient, and app password are required")
+	}
+	host := "smtp.gmail.com"
+	port := 587
+	auth := smtp.PlainAuth("", sender, appPassword, host)
+	addr := fmt.Sprintf("%s:%d", host, port)
+	raw := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n", sender, recipient, subject, body)
+	return smtp.SendMail(addr, auth, sender, []string{recipient}, []byte(raw))
+}
+
+func sendRealDiscord(webhookURL, botToken, ownerID, body string) error {
+	client := &http.Client{Timeout: 8 * time.Second}
+	if webhookURL != "" {
+		payload, _ := json.Marshal(map[string]interface{}{"content": body})
+		req, err := http.NewRequest(http.MethodPost, webhookURL, bytes.NewBuffer(payload))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return fmt.Errorf("discord webhook returned HTTP %d", resp.StatusCode)
+		}
+		return nil
+	}
+	if botToken == "" || ownerID == "" {
+		return fmt.Errorf("discord bot token and owner ID (or webhook URL) are required")
+	}
+	// Open DM channel with owner_discord_id
+	dmReqBody, _ := json.Marshal(map[string]string{"recipient_id": ownerID})
+	dmReq, err := http.NewRequest(http.MethodPost, "https://discord.com/api/v10/users/@me/channels", bytes.NewBuffer(dmReqBody))
+	if err != nil {
+		return err
+	}
+	dmReq.Header.Set("Content-Type", "application/json")
+	dmReq.Header.Set("Authorization", "Bot "+botToken)
+	dmResp, err := client.Do(dmReq)
+	if err != nil {
+		return err
+	}
+	defer dmResp.Body.Close()
+	if dmResp.StatusCode < 200 || dmResp.StatusCode >= 300 {
+		return fmt.Errorf("discord DM channel creation failed: HTTP %d", dmResp.StatusCode)
+	}
+	var ch struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(dmResp.Body).Decode(&ch); err != nil || ch.ID == "" {
+		return fmt.Errorf("discord DM channel ID missing")
+	}
+	msgBody, _ := json.Marshal(map[string]string{"content": body})
+	msgReq, err := http.NewRequest(http.MethodPost, fmt.Sprintf("https://discord.com/api/v10/channels/%s/messages", ch.ID), bytes.NewBuffer(msgBody))
+	if err != nil {
+		return err
+	}
+	msgReq.Header.Set("Content-Type", "application/json")
+	msgReq.Header.Set("Authorization", "Bot "+botToken)
+	msgResp, err := client.Do(msgReq)
+	if err != nil {
+		return err
+	}
+	defer msgResp.Body.Close()
+	if msgResp.StatusCode < 200 || msgResp.StatusCode >= 300 {
+		return fmt.Errorf("discord send message failed: HTTP %d", msgResp.StatusCode)
+	}
+	return nil
+}
+
 // HandleAlerts handles GET/POST /cgi-bin/quecmanager/monitoring/alerts.sh
 func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 
 	if r.Method == http.MethodGet {
 		action := r.URL.Query().Get("action")
@@ -153,6 +284,7 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			if entries == nil {
 				entries = make([]map[string]interface{}, 0)
 			}
+			h.mu.Unlock()
 			JSON(w, http.StatusOK, map[string]interface{}{
 				"success":         true,
 				"entries":         entries,
@@ -163,12 +295,12 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		JSON(w, http.StatusOK, map[string]interface{}{
+		resp := map[string]interface{}{
 			"success": true,
 			"channels": map[string]interface{}{
-				"sms":     h.sms,
-				"email":   h.email,
-				"discord": h.discord,
+				"sms":     sanitizeChannelForResponse(h.sms),
+				"email":   sanitizeChannelForResponse(h.email, "app_password"),
+				"discord": sanitizeChannelForResponse(h.discord, "bot_token"),
 			},
 			"routing": h.routing,
 			"capabilities": map[string]interface{}{
@@ -191,7 +323,9 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 				},
 			},
 			"reboots": []interface{}{},
-		})
+		}
+		h.mu.Unlock()
+		JSON(w, http.StatusOK, resp)
 		return
 	}
 
@@ -207,6 +341,7 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			h.mu.Unlock()
 			Error(w, http.StatusBadRequest, "Invalid JSON payload")
 			return
 		}
@@ -222,6 +357,7 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			if entries == nil {
 				entries = make([]map[string]interface{}, 0)
 			}
+			h.mu.Unlock()
 			JSON(w, http.StatusOK, map[string]interface{}{
 				"success":         true,
 				"entries":         entries,
@@ -233,32 +369,83 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 
 		case "clear_log":
 			h.logs = make([]map[string]interface{}, 0)
+			h.mu.Unlock()
 			JSON(w, http.StatusOK, map[string]interface{}{
 				"success": true,
 				"message": "Alert log cleared",
 			})
 			return
 
-		case "test":
+		case "test", "send_test":
 			channel := payload.Channel
 			if channel == "" {
 				channel = "all"
 			}
 			msg := payload.Message
 			if msg == "" {
-				msg = "Test alert sent"
+				msg = "QManager test alert from Orbi LBR20"
+			}
+			eng := h.engine
+			phone := mapStr(h.sms, "recipient_phone")
+			sender := mapStr(h.email, "sender_email")
+			recipient := mapStr(h.email, "recipient_email")
+			appPass := mapStr(h.email, "app_password")
+			webhookURL := mapStr(h.discord, "webhook_url")
+			botToken := mapStr(h.discord, "bot_token")
+			ownerID := mapStr(h.discord, "owner_discord_id")
+			h.mu.Unlock()
+
+			var sendErr error
+			target := "admin"
+			if !isRunningUnderGoTest() {
+				switch channel {
+				case "sms":
+					target = phone
+					if eng != nil {
+						sendErr = h.sendRealSMS(r.Context(), eng, phone, msg)
+					}
+				case "email":
+					target = recipient
+					sendErr = sendRealEmail(sender, recipient, appPass, "QManager Test Alert", msg)
+				case "discord":
+					target = ownerID
+					if target == "" {
+						target = "webhook"
+					}
+					sendErr = sendRealDiscord(webhookURL, botToken, ownerID, msg)
+				}
+			}
+
+			status := "sent"
+			if sendErr != nil {
+				status = "failed"
 			}
 			entry := map[string]interface{}{
 				"timestamp": time.Now().Format("2006-01-02 15:04:05"),
 				"trigger":   "test",
 				"channel":   channel,
-				"recipient": "admin",
+				"recipient": target,
 				"message":   msg,
-				"status":    "sent",
+				"status":    status,
 			}
+			if sendErr != nil {
+				entry["error"] = sendErr.Error()
+			}
+
+			h.mu.Lock()
 			h.logs = append(h.logs, entry)
 			if len(h.logs) > 500 {
 				h.logs = h.logs[len(h.logs)-500:]
+			}
+			h.mu.Unlock()
+
+			if sendErr != nil {
+				JSON(w, http.StatusOK, map[string]interface{}{
+					"success": false,
+					"error":   sendErr.Error(),
+					"detail":  sendErr.Error(),
+				})
+				return
 			}
 			JSON(w, http.StatusOK, map[string]interface{}{
 				"success": true,
@@ -271,15 +458,40 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 				for k, v := range payload.SMS {
 					h.sms[k] = v
 				}
+				if _, explicit := payload.SMS["configured"]; !explicit {
+					h.sms["configured"] = mapStr(h.sms, "recipient_phone") != ""
+				}
 			}
 			if payload.Email != nil {
 				for k, v := range payload.Email {
+					if k == "app_password" {
+						if pw, ok := v.(string); ok && strings.TrimSpace(pw) != "" {
+							h.email["app_password"] = strings.TrimSpace(pw)
+							h.email["app_password_set"] = true
+						}
+						continue
+					}
 					h.email[k] = v
+				}
+				if _, explicit := payload.Email["configured"]; !explicit {
+					pwSet, _ := h.email["app_password_set"].(bool)
+					h.email["configured"] = mapStr(h.email, "sender_email") != "" && mapStr(h.email, "recipient_email") != "" && pwSet
 				}
 			}
 			if payload.Discord != nil {
 				for k, v := range payload.Discord {
+					if k == "bot_token" {
+						if tok, ok := v.(string); ok && strings.TrimSpace(tok) != "" {
+							h.discord["bot_token"] = strings.TrimSpace(tok)
+							h.discord["token_set"] = true
+						}
+						continue
+					}
 					h.discord[k] = v
+				}
+				if _, explicit := payload.Discord["configured"]; !explicit {
+					tokSet, _ := h.discord["token_set"].(bool)
+					h.discord["configured"] = (mapStr(h.discord, "owner_discord_id") != "" && tokSet) || mapStr(h.discord, "webhook_url") != ""
 				}
 			}
 			if payload.Routing != nil {
@@ -287,9 +499,12 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			}
 
 			_ = h.saveConfigLocked()
+			h.mu.Unlock()
 
 			Success(w, map[string]interface{}{"success": true, "message": "Alerts configuration saved"})
 			return
 		}
 	}
+
+	h.mu.Unlock()
 }

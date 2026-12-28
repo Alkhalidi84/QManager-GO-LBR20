@@ -1177,7 +1177,7 @@ func (p *Poller) poll() {
 		}
 		GetGlobalHistory().RecordEvent(NetworkEventItem{
 			Timestamp: status.Timestamp,
-			Type:      "link_up",
+			Type:      "internet_restored",
 			Message:   fmt.Sprintf("QManager Telemetry online — %s (%s)", carrierName, status.Mode),
 			Severity:  "info",
 		})

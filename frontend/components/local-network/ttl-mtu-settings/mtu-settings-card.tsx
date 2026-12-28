@@ -83,11 +83,11 @@ const K = "ttlMtu";
  * value is read back from, which is precisely why naming the interfaces is the
  * honest provenance here and naming a file would not be.
  */
-const RMNET_GLOB = "rmnet_data*";
+const RMNET_GLOB = "wwan0";
 
 /** The bounds `mtu.sh` enforces. Stated here so the copy and the gate agree. */
 const MTU_MIN = 576;
-const MTU_MAX = 9000;
+const MTU_MAX = 1500;
 
 /**
  * The one reason Apply can be dead, as a LITERAL key string — not assembled at

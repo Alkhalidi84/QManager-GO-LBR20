@@ -261,6 +261,10 @@ export function DnsStrip({
 
   const upstream = settings?.currentUpstream ?? [];
   const source = settings?.currentSource ?? "unknown";
+  const isLocalProxy =
+    source === "carrier" &&
+    upstream.length > 0 &&
+    upstream[0].trim().startsWith("127.0.0.1#");
   const dnsMode = settings?.dnsMode ?? "";
   // "ABSENT" means the XML carries no <DNSMode> element at all (SDX55 firmware);
   // dnsmasq is still proxying, so name the mode rather than print the sentinel.
@@ -283,9 +287,11 @@ export function DnsStrip({
       : !address
         ? index === 0
           ? t(`${K}.tiles.upstream.caption_none`)
-          : source === "carrier"
-            ? t(`${K}.tiles.upstream.caption_absent_carrier`)
-            : t(`${K}.tiles.upstream.caption_absent_custom`)
+          : isLocalProxy
+            ? t(`${K}.tiles.upstream.caption_absent_proxy`)
+            : source === "carrier"
+              ? t(`${K}.tiles.upstream.caption_absent_carrier`)
+              : t(`${K}.tiles.upstream.caption_absent_custom`)
         : provider
           ? provider
           : source === "carrier"
@@ -341,7 +347,9 @@ export function DnsStrip({
               caption={sourceCaption}
             >
               <span className={VALUE_TEXT}>
-                {t(`${K}.tiles.source.value_${source}`)}
+                {isLocalProxy
+                  ? t(`${K}.tiles.source.value_proxy`)
+                  : t(`${K}.tiles.source.value_${source}`)}
               </span>
             </Tile>
 

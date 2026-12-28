@@ -102,7 +102,7 @@ const navLocalNetwork: NavItem[] = [
   },
   {
     t_key: "local_network_settings",
-    url: "/local-network/ip-passthrough",
+    url: "/local-network/ttl-settings",
     icon: "tune",
     items: [
       { t_key: "ttl_mtu_settings", url: "/local-network/ttl-settings" },

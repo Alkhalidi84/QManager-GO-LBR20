@@ -98,7 +98,7 @@ const K = "ttlMtu";
  * source would be naming the wrong one, which is the class of quiet inaccuracy
  * this re-author exists to remove.
  */
-const TTL_STATE_PATH = "/etc/qmanager/ttl_state";
+const TTL_STATE_PATH = "/etc/qmanager/ttl_config.json";
 
 /** The bounds `ttl.sh` enforces. Stated here so the copy and the gate agree. */
 const TTL_MIN = 1;

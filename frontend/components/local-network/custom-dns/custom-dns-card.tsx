@@ -103,7 +103,7 @@ const MAX_RESOLVERS = 4;
  * says where the answer comes from. A machine string, so it is never translated
  * and it renders in the mono face at the call site.
  */
-const DNSMASQ_CONF = "/etc/data/dnsmasq.conf";
+const DNSMASQ_CONF = "/etc/config/dhcp (OpenWrt UCI)";
 
 // IPv4 dotted-quad: four 0-255 octets.
 const IPV4_RE =

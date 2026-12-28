@@ -204,7 +204,10 @@ const CustomDnsComponent = () => {
             {settings ? (
               <Badge variant={STATE_BADGE[state]}>
                 <StateGlyph className={BAND.GLYPH} aria-hidden="true" />
-                {t(`${K}.strip.state_${state}`)}
+                {state === "carrier" &&
+                settings.currentUpstream?.[0]?.trim().startsWith("127.0.0.1#")
+                  ? t(`${K}.strip.state_proxy`)
+                  : t(`${K}.strip.state_${state}`)}
               </Badge>
             ) : null}
           </div>

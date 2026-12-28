@@ -136,8 +136,10 @@ func (h *CustomDNSHandler) buildFullResponse() map[string]interface{} {
 
 	// Read active upstream resolvers (UCI dhcp.@dnsmasq[0].server first on OpenWrt/ImmortalWrt, then resolv.conf)
 	carrierServers := make([]string, 0)
+	uciNoResolv := ""
 	if isOpenWrtUCI() {
-		uciServers, _ := readUCIDnsmasqServers()
+		var uciServers []string
+		uciServers, uciNoResolv = readUCIDnsmasqServers()
 		if len(uciServers) > 0 {
 			carrierServers = append(carrierServers, uciServers...)
 		}
@@ -182,12 +184,17 @@ func (h *CustomDNSHandler) buildFullResponse() map[string]interface{} {
 		dnsMode = "PROXY"
 	}
 
+	effectiveIgnoreCarrier := cfg.IgnoreCarrier
+	if !cfg.Enabled && uciNoResolv == "1" {
+		effectiveIgnoreCarrier = true
+	}
+
 	return map[string]interface{}{
 		"success":            true,
 		"ok":                 true,
 		"enabled":            cfg.Enabled,
-		"ignore_carrier":     cfg.IgnoreCarrier,
-		"ignoreCarrier":      cfg.IgnoreCarrier,
+		"ignore_carrier":     effectiveIgnoreCarrier,
+		"ignoreCarrier":      effectiveIgnoreCarrier,
 		"servers":            servers,
 		"dns_mode":           dnsMode,
 		"dnsMode":            dnsMode,

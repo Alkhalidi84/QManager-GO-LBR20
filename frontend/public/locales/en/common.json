@@ -297,7 +297,7 @@
       "refresh": "Refresh"
     },
     "strip": {
-      "label": "In force on rmnet",
+      "label": "In force on wwan0",
       "chip_custom": "Custom",
       "chip_default": "Carrier defaults",
       "retry": "Retry",
@@ -336,12 +336,12 @@
       "ttl": {
         "title": "TTL & Hop Limit",
         "description": "Applied to outbound packets on the cellular interface.",
-        "provenance": "Read from the live packet rules, replayed at boot from"
+        "provenance": "Applied via nftables (qmanager_ttl), replayed at boot from"
       },
       "mtu": {
         "title": "Maximum transmission unit",
         "description": "The largest packet the cellular interface will send without fragmenting.",
-        "provenance": "Applied to every interface matching"
+        "provenance": "Applied to cellular interface"
       }
     },
     "rows": {
@@ -367,7 +367,7 @@
       },
       "mtu_toggle": {
         "label": "Override the MTU",
-        "consequence": "Off restores the carrier-negotiated value on every rmnet_data interface."
+        "consequence": "Off restores the carrier-negotiated value on wwan0 (1500)."
       },
       "mtu_value": {
         "label": "MTU value",
@@ -392,7 +392,7 @@
     "toast_ttl_applied": "Applied — TTL {{ttl}}, hop limit {{hl}}.",
     "toast_ttl_cleared": "The modem is back on the carrier's own hop count.",
     "toast_ttl_error": "Couldn't apply the TTL and hop limit.",
-    "toast_mtu_applied": "MTU set to {{mtu}} on every rmnet_data interface.",
+    "toast_mtu_applied": "MTU set to {{mtu}} on wwan0.",
     "toast_mtu_cleared": "MTU is back to the carrier-negotiated value.",
     "toast_mtu_error": "Couldn't apply the MTU."
   },
@@ -413,7 +413,8 @@
       "unavailable_title": "dnsmasq is not in the path",
       "unavailable_body": "DNS mode is {{mode}}, so LAN clients resolve directly against the carrier and nothing on this page can change that.",
       "read_failed_title": "Couldn't read the DNS configuration",
-      "read_failed_body": "The modem did not answer the last read. Nothing on the device has changed — use Refresh to try again."
+      "read_failed_body": "The modem did not answer the last read. Nothing on the device has changed — use Refresh to try again.",
+      "state_proxy": "Local DNS Proxy"
     },
     "tiles": {
       "upstream": {
@@ -424,7 +425,8 @@
         "caption_absent_carrier": "Carrier sent one resolver",
         "caption_absent_custom": "You set one resolver",
         "caption_none": "Nothing is configured",
-        "caption_untrusted": "May not be what dnsmasq is using"
+        "caption_untrusted": "May not be what dnsmasq is using",
+        "caption_absent_proxy": "Local proxy handles upstream"
       },
       "source": {
         "label": "Source",
@@ -432,7 +434,8 @@
         "value_carrier": "Carrier",
         "value_unknown": "Unknown",
         "caption": "dnsmasq, {{mode}} mode",
-        "caption_implicit": "dnsmasq, proxy mode"
+        "caption_implicit": "dnsmasq, proxy mode",
+        "value_proxy": "Local Proxy"
       },
       "fallback": {
         "label": "Carrier fallback",
