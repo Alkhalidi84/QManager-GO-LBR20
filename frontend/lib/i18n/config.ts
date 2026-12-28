@@ -96,7 +96,6 @@ export function createI18nSync(): I18nInstance {
     ns: [...ALL_NAMESPACES],
     interpolation: { escapeValue: false },
     returnNull: false,
-    initImmediate: false,
     react: { useSuspense: false },
   });
   return instance;
