@@ -610,6 +610,19 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 
+		case "clear_logs", "clear_activity":
+			h.logs = make([]AlertLogEntry, 0)
+			h.reboots = make([]RebootHistoryEntry, 0)
+			if !isRunningUnderGoTest() {
+				_ = os.Remove(defaultRebootHistoryPath)
+			}
+			h.mu.Unlock()
+			JSON(w, http.StatusOK, map[string]interface{}{
+				"success": true,
+				"message": "Activity cleared",
+			})
+			return
+
 		case "test", "send_test":
 			channel := payload.Channel
 			if channel == "" {

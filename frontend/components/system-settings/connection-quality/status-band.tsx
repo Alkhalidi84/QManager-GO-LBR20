@@ -201,8 +201,11 @@ function legState(
   }
   if (conn.last_family === "none") return { state: "none", index: -1 };
 
+  const targetHost = (conn.ping_target || "").replace(/:\d+$/, "");
   const index = SLOT_ORDER.findIndex(
-    (slot) => targets[slot] !== "" && targets[slot] === conn.ping_target,
+    (slot) =>
+      targets[slot] !== "" &&
+      (targets[slot] === conn.ping_target || targets[slot] === targetHost),
   );
   if (index < 0) return { state: "none", index: -1 };
   return { state: index < HOSTNAME_LEGS ? "hostname" : "fallback", index };

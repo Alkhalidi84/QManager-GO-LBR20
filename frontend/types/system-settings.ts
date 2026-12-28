@@ -95,6 +95,9 @@ export const TIMEZONES: TimezoneEntry[] = [
   { zonename: "America/Vancouver", timezone: "PST8PDT,M3.2.0,M11.1.0", label: "America/Vancouver (PST)" },
 
   // Asia
+  { zonename: "Asia/Amman", timezone: "EET-3", label: "Asia/Amman (EET)" },
+  { zonename: "Asia/Baghdad", timezone: "AST-3", label: "Asia/Baghdad (AST)" },
+  { zonename: "Asia/Bahrain", timezone: "AST-3", label: "Asia/Bahrain (AST)" },
   { zonename: "Asia/Bangkok", timezone: "ICT-7", label: "Asia/Bangkok (ICT)" },
   { zonename: "Asia/Colombo", timezone: "IST-5:30", label: "Asia/Colombo (IST)" },
   { zonename: "Asia/Dhaka", timezone: "BDT-6", label: "Asia/Dhaka (BDT)" },
@@ -104,7 +107,9 @@ export const TIMEZONES: TimezoneEntry[] = [
   { zonename: "Asia/Karachi", timezone: "PKT-5", label: "Asia/Karachi (PKT)" },
   { zonename: "Asia/Kolkata", timezone: "IST-5:30", label: "Asia/Kolkata (IST)" },
   { zonename: "Asia/Kuala_Lumpur", timezone: "MYT-8", label: "Asia/Kuala Lumpur (MYT)" },
+  { zonename: "Asia/Kuwait", timezone: "AST-3", label: "Asia/Kuwait (AST)" },
   { zonename: "Asia/Manila", timezone: "PHT-8", label: "Asia/Manila (PHT)" },
+  { zonename: "Asia/Qatar", timezone: "AST-3", label: "Asia/Qatar (AST)" },
   { zonename: "Asia/Riyadh", timezone: "AST-3", label: "Asia/Riyadh (AST)" },
   { zonename: "Asia/Seoul", timezone: "KST-9", label: "Asia/Seoul (KST)" },
   { zonename: "Asia/Shanghai", timezone: "CST-8", label: "Asia/Shanghai (CST)" },

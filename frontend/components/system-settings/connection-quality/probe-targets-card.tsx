@@ -175,8 +175,11 @@ function answeredIndex(
 ): number {
   if (!conn || conn.internet_available !== true) return -1;
   if (conn.last_family === "none") return -1;
+  const targetHost = (conn.ping_target || "").replace(/:\d+$/, "");
   return SLOT_ORDER.findIndex(
-    (slot) => targets[slot] !== "" && targets[slot] === conn.ping_target,
+    (slot) =>
+      targets[slot] !== "" &&
+      (targets[slot] === conn.ping_target || targets[slot] === targetHost),
   );
 }
 

@@ -262,6 +262,7 @@ func (s *Scheduler) checkReboot(now time.Time, uptime float64) {
 	}
 
 	if rebootFn != nil {
+		_ = os.WriteFile("/etc/qmanager/reboot_cause.tmp", []byte("scheduled\n"), 0644)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = rebootFn(ctx)

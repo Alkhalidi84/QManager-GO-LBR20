@@ -105,6 +105,7 @@ func (h *SimRegistryHandler) HandleRegistry(w http.ResponseWriter, r *http.Reque
 
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
+			"count":   len(sims),
 			"sims":    sims,
 		})
 		return
@@ -144,7 +145,7 @@ func (h *SimRegistryHandler) HandleRegistry(w http.ResponseWriter, r *http.Reque
 			Success(w, map[string]interface{}{"success": true, "message": "SIM restored"})
 		case "clear", "clear_registry":
 			_ = h.saveLocked([]KnownSIMEntry{})
-			Success(w, map[string]interface{}{"success": true, "message": "SIM registry cleared", "registry_cleared": true})
+			Success(w, map[string]interface{}{"success": true, "count": 0, "message": "SIM registry cleared", "registry_cleared": true})
 		case "save", "update":
 			found := false
 			for i, s := range sims {

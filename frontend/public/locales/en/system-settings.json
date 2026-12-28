@@ -475,7 +475,7 @@
       "latency": {
         "eyebrow": "Round trip",
         "value": "{{ms}} ms",
-        "caption": "Average {{avg}} ms, low {{min}} ms, high {{max}} ms",
+        "caption": "Avg {{avg}} · {{min}}–{{max}} ms",
         "caption_none": "No readings yet",
         "sr_within": "Within the saved {{limit}} ms threshold",
         "sr_over": "Over the saved {{limit}} ms threshold"

@@ -10,6 +10,7 @@ import {
   RefreshCcwIcon,
   SendIcon,
   ShieldCheckIcon,
+  Trash2Icon,
   TriangleAlertIcon,
   UnplugIcon,
   XCircleIcon,
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { authFetch } from "@/lib/auth-fetch";
 import { cn } from "@/lib/utils";
 import { rowCascadeDelay, transitionStandard } from "@/lib/motion";
 import type {
@@ -201,6 +203,21 @@ export function AlertsLogCard({
 }: AlertsLogCardProps) {
   const { t } = useTranslation("common");
   const nowSec = useNowSec();
+  const [isClearing, setIsClearing] = React.useState(false);
+
+  const handleClear = React.useCallback(async () => {
+    setIsClearing(true);
+    try {
+      await authFetch("/cgi-bin/quecmanager/monitoring/alerts.sh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "clear_logs" }),
+      });
+      onRefresh();
+    } finally {
+      setIsClearing(false);
+    }
+  }, [onRefresh]);
 
   const feed = React.useMemo<FeedRow[]>(() => {
     const rows: FeedRow[] = [
@@ -453,6 +470,22 @@ export function AlertsLogCard({
                 className={cn(PILL_GLYPH, isRefreshing && "animate-spin")}
               />
             </Button>
+            {feed.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Clear activity"
+                disabled={isClearing}
+                onClick={handleClear}
+                className={cn(
+                  PILL_ICON,
+                  "bg-surface-container text-on-surface-variant hover:bg-error-container hover:text-on-error-container",
+                )}
+              >
+                <Trash2Icon className={PILL_GLYPH} />
+              </Button>
+            ) : null}
           </div>
         </div>
       </CardHeader>

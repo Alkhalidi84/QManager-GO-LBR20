@@ -149,11 +149,11 @@
     },
     "permissions": {
       "label": "Filesystem & Permissions",
-      "description": "Qualcomm SMD11 character device, flash UBIFS, and RAM tmpfs"
+      "description": "Modem USB AT serial device (/dev/ttyUSB*), flash storage, and RAM tmpfs"
     },
     "at_transport": {
       "label": "AT Transport",
-      "description": "Baseband SMD11 serial interface and modem identity"
+      "description": "Quectel USB AT serial interface and modem identity"
     },
     "sms": {
       "label": "SMS Subsystem",
@@ -164,7 +164,7 @@
       "description": "Daemon root capabilities, raw socket permissions, and security"
     },
     "services": {
-      "label": "Systemd Services",
+      "label": "System Services",
       "description": "QManager daemon process, memory RSS budget, and thermal sensors"
     },
     "network": {

@@ -213,6 +213,14 @@ export default function SSHPasswordCard() {
       </CardHeader>
 
       <CardContent className={cn(CARD_PAD, CARD_BODY, "space-y-6")}>
+        {!settings.conflict && !settings.running && settings.enabled && settings.port === 22 && (
+          <div className={cn(NOTICE.BOX, NOTICE.STALE)} role="status">
+            <CircleAlertIcon className={NOTICE.GLYPH} aria-hidden />
+            <p className={NOTICE.TEXT}>
+              Port 22 is already served by OpenWrt Dropbear. Keep Native SSH off or choose an alternate port (e.g. 2222).
+            </p>
+          </div>
+        )}
         {settings.conflict && (
           <div className={cn(NOTICE.BOX, NOTICE.FAILED)} role="alert">
             <CircleAlertIcon className={NOTICE.GLYPH} aria-hidden />

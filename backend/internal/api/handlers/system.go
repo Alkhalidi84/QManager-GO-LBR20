@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -342,6 +344,10 @@ func (h *SystemHandler) SaveConfig(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusInternalServerError, "Failed to save settings")
 			return
 		}
+		if !isRunningUnderGoTest() {
+			cfgAfter := h.cfgMgr.Get().Settings
+			applyOpenWrtTimezone(cfgAfter.Zonename, cfgAfter.Timezone)
+		}
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success":               true,
 			"message":               "Settings saved",
@@ -483,4 +489,27 @@ func (h *SystemHandler) Reboot(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(1 * time.Second)
 		_ = platform.RebootModem()
 	}()
+}
+
+// applyOpenWrtTimezone persists zonename and POSIX timezone into OpenWrt UCI and reloads system time.
+func applyOpenWrtTimezone(zonename, timezone string) {
+	if _, err := exec.LookPath("uci"); err != nil {
+		return
+	}
+	changed := false
+	if strings.TrimSpace(zonename) != "" {
+		_ = exec.Command("uci", "set", "system.@system[0].zonename="+strings.TrimSpace(zonename)).Run()
+		changed = true
+	}
+	if strings.TrimSpace(timezone) != "" {
+		_ = exec.Command("uci", "set", "system.@system[0].timezone="+strings.TrimSpace(timezone)).Run()
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	_ = exec.Command("uci", "commit", "system").Run()
+	if _, err := os.Stat("/etc/init.d/system"); err == nil {
+		_ = exec.Command("/etc/init.d/system", "reload").Run()
+	}
 }
