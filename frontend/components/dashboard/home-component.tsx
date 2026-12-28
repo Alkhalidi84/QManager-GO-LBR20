@@ -154,7 +154,7 @@ const HomeComponent = () => {
                   band: data?.lte?.band,
                   lteCategory: data?.device?.lte_category || "LTE-A Cat 18",
                 }}
-                {...buildSignalRows("lte", data?.lte ?? null, t)}
+                {...buildSignalRows("lte", data?.lte ?? null, t, data?.network?.type)}
               />
             </div>
           )}

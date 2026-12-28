@@ -86,15 +86,17 @@ function CyberTelemetryTile({
 export function ContextTiles({
   signal,
   mimo,
+  networkType,
 }: {
   signal: SignalPerAntenna | undefined;
   mimo: string | null;
+  networkType?: string;
 }) {
   const { t } = useTranslation("cellular");
 
   const lte = hasAntennaData(signal, "lte");
   const nr = hasAntennaData(signal, "nr");
-  const mode = lte && nr ? "endc" : nr ? "nr" : lte ? "lte" : ("none" as const);
+  const mode = lte && nr ? "endc" : nr ? "nr" : lte ? "lte" : networkType === "WCDMA" ? ("wcdma" as const) : networkType === "GSM" ? ("gsm" as const) : ("none" as const);
 
   // Per-port live status across both LTE and NR
   const portStates = ANTENNA_PORTS.map((_, i) => ({

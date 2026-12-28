@@ -98,10 +98,10 @@ export type ConnectionState =
  * service), which made an unparsed reading indistinguishable from a real 4G
  * attach. That fallback is now `""`; treat it as unknown and render it as such.
  */
-export type NetworkType = "LTE" | "5G-NSA" | "5G-SA" | "";
+export type NetworkType = "LTE" | "WCDMA" | "GSM" | "5G-NSA" | "5G-SA" | "";
 
 /** Display label for a {@link NetworkType}. */
-export type NetworkTypeLabel = "LTE" | "5G NSA" | "5G SA" | "Unknown";
+export type NetworkTypeLabel = "LTE" | "3G WCDMA" | "2G GSM" | "5G NSA" | "5G SA" | "Unknown";
 
 /**
  * Map an access technology to its display label.
@@ -113,6 +113,10 @@ export function networkTypeLabel(type: NetworkType): NetworkTypeLabel {
   switch (type) {
     case "LTE":
       return "LTE";
+    case "WCDMA":
+      return "3G WCDMA";
+    case "GSM":
+      return "2G GSM";
     case "5G-NSA":
       return "5G NSA";
     case "5G-SA":

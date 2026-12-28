@@ -87,7 +87,7 @@ export default function AntennaStatistics() {
       ) : (
         <>
           <motion.div variants={staggerItem}>
-            <ContextTiles signal={signal} mimo={data?.device?.mimo ?? null} />
+            <ContextTiles signal={signal} mimo={data?.device?.mimo ?? null} networkType={data?.network?.type} />
           </motion.div>
 
           <motion.div

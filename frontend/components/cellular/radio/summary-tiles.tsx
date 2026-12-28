@@ -236,6 +236,20 @@ const NETWORK_TILE: Record<RadioMode, NetworkTileSpec> = (() => {
     searching: unknown,
     unknown,
     "registered-lte": lte,
+    "registered-wcdma": {
+      disc: "bg-lte text-lte-foreground",
+      markVariant: "lte",
+      markKey: "radio_info.tiles.network.mark_3g",
+      valueKey: "radio_info.network_type.wcdma",
+      captionKey: "radio_info.tiles.network.caption_wcdma",
+    },
+    "registered-gsm": {
+      disc: NEUTRAL_DISC,
+      markVariant: "neutral",
+      markKey: "radio_info.tiles.network.mark_2g",
+      valueKey: "radio_info.network_type.gsm",
+      captionKey: "radio_info.tiles.network.caption_gsm",
+    },
     "registered-nsa": nsa,
     "registered-sa": sa,
   };

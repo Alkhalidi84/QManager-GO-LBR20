@@ -47,6 +47,8 @@ export type RadioMode =
   | "no-service" // service_status === "no_service", or cfun === 0/4 (RF off)
   | "searching" // service_status === "searching"
   | "registered-lte" // network.type === "LTE"
+  | "registered-wcdma" // network.type === "WCDMA"
+  | "registered-gsm" // network.type === "GSM"
   | "registered-nsa" // network.type === "5G-NSA"
   | "registered-sa" // network.type === "5G-SA"
   | "unknown"; // network.type === "" or unrecognised
@@ -87,6 +89,10 @@ export function resolveRadioMode(
   switch (network.type) {
     case "LTE":
       return "registered-lte";
+    case "WCDMA":
+      return "registered-wcdma";
+    case "GSM":
+      return "registered-gsm";
     case "5G-NSA":
       return "registered-nsa";
     case "5G-SA":

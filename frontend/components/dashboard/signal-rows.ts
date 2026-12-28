@@ -175,6 +175,39 @@ export function buildSignalRows(
   }
 
   const lte = data as LteStatus | null;
+  if (networkType === "WCDMA" || networkType === "GSM") {
+    const is3g = networkType === "WCDMA";
+    return {
+      title: is3g ? "3G WCDMA Status" : "2G GSM Status",
+      state: lte?.state ?? "unknown",
+      rsrp: lte?.rsrp ?? null,
+      rows: [
+        { label: t("signal_status.band"), value: band, asIdentity: true },
+        {
+          label: is3g ? "UARFCN" : "ARFCN",
+          value: lte?.earfcn?.toString() ?? ABSENT,
+          isIdentifier: true,
+        },
+        {
+          label: is3g ? "PSC" : "BSIC",
+          value: lte?.pci?.toString() ?? ABSENT,
+          isIdentifier: true,
+        },
+        {
+          label: is3g ? "RSCP" : "RXLEV",
+          value: fmt(lte?.rsrp, "dBm"),
+          rawValue: lte?.rsrp ?? null,
+          thresholds: RSRP_THRESHOLDS,
+        },
+        {
+          label: is3g ? "Ec/Io" : "Quality",
+          value: fmt(lte?.rsrq, "dB"),
+          rawValue: lte?.rsrq ?? null,
+          thresholds: RSRQ_THRESHOLDS,
+        },
+      ],
+    };
+  }
   return {
     title: t("signal_status.lte_primary_title"),
     state: lte?.state ?? "unknown",
