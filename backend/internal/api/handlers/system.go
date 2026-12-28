@@ -560,8 +560,7 @@ func (h *SystemHandler) Reboot(w http.ResponseWriter, r *http.Request) {
 
 	if !isRunningUnderGoTest() {
 		_ = os.MkdirAll("/etc/qmanager", 0755)
-		_ = os.WriteFile("/etc/qmanager/reboot_cause.tmp", []byte("user
-"), 0644)
+		_ = os.WriteFile("/etc/qmanager/reboot_cause.tmp", []byte("user\n"), 0644)
 	}
 
 	Success(w, map[string]string{"message": "Modem reboot initiated"})
