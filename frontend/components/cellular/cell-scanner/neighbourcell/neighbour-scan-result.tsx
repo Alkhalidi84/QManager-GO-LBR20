@@ -379,19 +379,29 @@ export function NeighbourScanResultView({
     return hidden;
   }, [data]);
 
+  const allWcdma = React.useMemo(
+    () =>
+      data.length > 0 &&
+      data.every((r) => {
+        const nt = r.networkType.toUpperCase();
+        return nt.includes("WCDMA") || nt.includes("UMTS");
+      }),
+    [data],
+  );
+
   const columnCopy: NeighbourColumnCopy = React.useMemo(
     () => ({
       networkType: t("cell_scanner.columns.network"),
       cellType: t("cell_scanner.neighbour.columns.cell_type"),
       band: t("cell_scanner.columns.band"),
-      frequency: t("cell_scanner.neighbour.columns.frequency"),
-      pci: t("cell_scanner.columns.pci"),
-      rsrq: t("cell_scanner.neighbour.columns.rsrq"),
+      frequency: allWcdma ? "UARFCN" : t("cell_scanner.neighbour.columns.frequency"),
+      pci: allWcdma ? "PSC" : t("cell_scanner.columns.pci"),
+      rsrq: allWcdma ? "Ec/Io" : t("cell_scanner.neighbour.columns.rsrq"),
       rssi: t("cell_scanner.neighbour.columns.rssi"),
       sinr: t("cell_scanner.neighbour.columns.sinr"),
       signalStrength: t("cell_scanner.columns.signal"),
     }),
-    [t],
+    [allWcdma, t],
   );
 
   const columns = React.useMemo(

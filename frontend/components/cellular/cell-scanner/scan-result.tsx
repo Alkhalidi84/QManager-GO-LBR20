@@ -283,8 +283,12 @@ export function createCellScanColumns(
       ),
       cell: ({ row }) => {
         const extraMetrics: string[] = [];
+        const isRowWcdma =
+          (row.original.networkType || "").toUpperCase() === "WCDMA";
         if (row.original.rsrq !== null && row.original.rsrq !== undefined) {
-          extraMetrics.push(`RSRQ ${row.original.rsrq} dB`);
+          extraMetrics.push(
+            `${isRowWcdma ? "Ec/Io" : "RSRQ"} ${row.original.rsrq} dB`,
+          );
         }
         if (row.original.rssi !== null && row.original.rssi !== undefined) {
           extraMetrics.push(`RSSI ${row.original.rssi} dBm`);
@@ -385,6 +389,12 @@ export function ScanResultView({
   );
 
   const relationMode = React.useMemo(() => isRelationMode(data), [data]);
+  const allWcdma = React.useMemo(
+    () =>
+      data.length > 0 &&
+      data.every((r) => (r.networkType || "").toUpperCase() === "WCDMA"),
+    [data],
+  );
 
   const defaultHidden = React.useMemo<VisibilityState>(() => {
     const hidden: VisibilityState = {};
@@ -402,15 +412,15 @@ export function ScanResultView({
       network: t("cell_scanner.columns.network"),
       provider: relationMode ? "Type" : t("cell_scanner.columns.provider"),
       band: t("cell_scanner.columns.band"),
-      earfcn: t("cell_scanner.columns.earfcn"),
-      pci: t("cell_scanner.columns.pci"),
+      earfcn: allWcdma ? "UARFCN" : t("cell_scanner.columns.earfcn"),
+      pci: allWcdma ? "PSC" : t("cell_scanner.columns.pci"),
       cellID: t("cell_scanner.columns.cell_id"),
       tac: t("cell_scanner.columns.tac"),
       bandwidth: t("cell_scanner.columns.bandwidth"),
-      rsrq: "RSRQ",
+      rsrq: allWcdma ? "Ec/Io" : "RSRQ",
       signalStrength: t("cell_scanner.columns.signal"),
     }),
-    [t, relationMode],
+    [t, relationMode, allWcdma],
   );
 
   const columns = React.useMemo(

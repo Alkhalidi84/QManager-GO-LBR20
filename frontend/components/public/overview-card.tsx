@@ -558,6 +558,7 @@ function renderBody({
             <SegmentedMetricToggle
               value={bandMetric}
               onChange={onBandMetricChange}
+              networkType={data.network.type}
               t={t}
             />
           </div>
@@ -569,6 +570,7 @@ function renderBody({
                   band={b}
                   reachable={reachable}
                   metric={bandMetric}
+                  networkType={data.network.type}
                   t={t}
                   entranceIndex={entrance(i)}
                 />
@@ -577,7 +579,14 @@ function renderBody({
           ) : (
             <AggregateBandRow
               metric={bandMetric}
-              value={bandMetric === "rsrp" ? data.signal.rsrp : data.signal.sinr}
+              value={
+                bandMetric === "rsrp"
+                  ? data.signal.rsrp
+                  : data.network.type === "WCDMA"
+                    ? data.signal.rsrq
+                    : data.signal.sinr
+              }
+              networkType={data.network.type}
               reachable={reachable}
               entranceIndex={entrance(0)}
               t={t}

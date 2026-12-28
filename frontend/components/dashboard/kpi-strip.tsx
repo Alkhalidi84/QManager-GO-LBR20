@@ -51,11 +51,20 @@ export function DashboardKpiStrip({
   const simSlot = data?.network?.sim_slot ? `SIM ${data.network.sim_slot}` : "SIM 1";
   const carrierName = data?.network?.carrier || "Searching…";
 
+  const isWcdma = networkType === "WCDMA";
+  const isGsm = networkType === "GSM";
   const lteBand = data?.lte?.band || carriers[0]?.band || "—";
   const rsrp =
     data?.lte?.rsrp != null ? `${data.lte.rsrp} dBm` : "—";
-  const sinr =
-    data?.lte?.sinr != null ? `SINR ${data.lte.sinr} dB` : "Serving cell";
+  const sinr = isWcdma
+    ? data?.lte?.rsrq != null
+      ? `Ec/Io ${data.lte.rsrq} dB`
+      : "3G WCDMA"
+    : isGsm
+      ? "2G GSM"
+      : data?.lte?.sinr != null
+        ? `SINR ${data.lte.sinr} dB`
+        : "Serving cell";
 
   const temp =
     data?.device?.temperature != null ? `${data.device.temperature}°C` : "—";
@@ -68,8 +77,13 @@ export function DashboardKpiStrip({
     {
       id: "network",
       label: caLabel,
-      value: totalBw > 0 ? `${totalBw} MHz` : "Active",
-      sub: carriers.length > 0 ? carriers.map((c) => c.band).join(" + ") : "Cellular Link",
+      value: totalBw > 0 ? `${totalBw} MHz` : isWcdma ? "5 MHz" : "Active",
+      sub:
+        carriers.length > 0
+          ? carriers.map((c) => c.band).join(" + ")
+          : isWcdma && lteBand !== "—"
+            ? `${lteBand} · 3G UMTS`
+            : "Cellular Link",
       icon: "cell_tower",
       accent: "text-[#C4B5FD] border-[#8B5CF6]/55 bg-[#7C3AED]/18 shadow-[0_0_16px_-4px_rgba(139,92,246,0.7)]",
       topBar: "from-[#7C3AED] via-[#A855F7] to-[#6366F1]",

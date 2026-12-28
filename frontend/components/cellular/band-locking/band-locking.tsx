@@ -444,6 +444,7 @@ const BandLockingComponent = () => {
             onToggleFailover={toggleFailover}
             isLoading={isPageLoading}
             isGated={isGated}
+            networkType={data?.network.type ?? ""}
           />
         </motion.div>
 

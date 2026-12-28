@@ -129,6 +129,8 @@ export interface TowerLiveStripProps {
   canTarget: Record<TowerLeg, { ok: boolean; reasonKey: string | null }>;
   isLoading: boolean;
   onPickCarrier: (carrier: CarrierComponent) => void;
+  networkType?: string;
+  hasNrSupport?: boolean;
 }
 
 /**
@@ -244,8 +246,12 @@ export function TowerLiveStrip({
   canTarget,
   isLoading,
   onPickCarrier,
+  networkType = "",
+  hasNrSupport = false,
 }: TowerLiveStripProps) {
   const { t } = useTranslation("cellular");
+  const isWcdma = networkType === "WCDMA";
+  const isGsm = networkType === "GSM";
 
   const onAir = useMemo(
     () => sortCarriers(carrierComponents),
@@ -367,7 +373,11 @@ export function TowerLiveStrip({
                         variant={c.technology === "LTE" ? "lte" : "nr"}
                         className={`flex-none ${theme.tag}`}
                       >
-                        {t(techKey(c.technology))} {c.type}
+                        {isWcdma
+                          ? "3G WCDMA"
+                          : isGsm
+                            ? "2G GSM"
+                            : `${t(techKey(c.technology))} ${c.type}`}
                       </Tag>
                       <span className={CARRIER_TILE.BAND}>{c.band}</span>
 
@@ -391,7 +401,7 @@ export function TowerLiveStrip({
                             })}
                           </span>
                         </>
-                      ) : addressable ? (
+                      ) : addressable && !isWcdma && !isGsm ? (
                         /* Disabled with a REASON rather than absent when the
                            leg cannot take a target — silently dropping the
                            control leaves the user to infer the rule.
@@ -459,7 +469,7 @@ export function TowerLiveStrip({
 
                     <div className={CARRIER_TILE.BODY}>
                       <span className={CARRIER_TILE.PCI_LABEL}>
-                        {t("tower_locking.live.tile_pci")}
+                        {isWcdma ? "PSC" : t("tower_locking.live.tile_pci")}
                       </span>
                       <span className={CARRIER_TILE.PCI_VALUE}>
                         {c.pci ?? t("tower_locking.live.tile_no_value")}
@@ -554,7 +564,7 @@ export function TowerLiveStrip({
                 claiming "no 5G" would enter the reading order as a carrier,
                 and on a modem whose SKU may not support SA the absence is
                 often not a fault at all. */}
-            {onAir.length === 1 ? (
+            {onAir.length === 1 && hasNrSupport && !isWcdma && !isGsm ? (
               <p className={CAMPED_ABSENT}>
                 <MaterialSymbol
                   name="signal_cellular_off"

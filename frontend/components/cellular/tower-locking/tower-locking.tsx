@@ -137,10 +137,31 @@ const TowerLockingComponent = () => {
   const [lteFreeSlots, setLteFreeSlots] = useState(3);
 
   const networkType = modemData?.network?.type ?? "";
-  const carriers = useMemo(
-    () => modemData?.network?.carrier_components ?? [],
-    [modemData?.network?.carrier_components],
+  const hasNrSupport = Boolean(
+    modemData?.device?.supported_nsa_nr5g_bands?.trim() ||
+      modemData?.device?.supported_sa_nr5g_bands?.trim(),
   );
+  const carriers = useMemo(() => {
+    const raw = modemData?.network?.carrier_components ?? [];
+    if (raw.length > 0) return raw;
+    if ((networkType === "WCDMA" || networkType === "GSM") && modemData?.lte?.band) {
+      return [
+        {
+          type: "PCC" as const,
+          technology: "LTE" as const,
+          band: modemData.lte.band,
+          earfcn: modemData.lte.earfcn ?? null,
+          bandwidth_mhz: networkType === "WCDMA" ? 5 : 0,
+          pci: modemData.lte.pci ?? null,
+          rsrp: modemData.lte.rsrp ?? null,
+          rsrq: modemData.lte.rsrq ?? null,
+          rssi: modemData.lte.rssi ?? null,
+          sinr: null,
+        },
+      ];
+    }
+    return [];
+  }, [modemData?.network?.carrier_components, networkType, modemData?.lte]);
   const lteCarriers = useMemo(
     () => carriers.filter((c) => c.technology === "LTE"),
     [carriers],
@@ -477,6 +498,8 @@ const TowerLockingComponent = () => {
               canTarget={canTarget}
               isLoading={tower.isLoading}
               onPickCarrier={handlePickCarrier}
+              networkType={networkType}
+              hasNrSupport={hasNrSupport}
             />
           </section>
         </motion.div>

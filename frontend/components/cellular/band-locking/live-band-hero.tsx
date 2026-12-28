@@ -173,6 +173,8 @@ export interface LiveBandHeroProps {
   isLoading: boolean;
   /** True when a Custom SIM Profile or Connection Scenario owns radio config. */
   isGated?: boolean;
+  /** Current network access technology ("LTE", "WCDMA", "GSM", etc.). */
+  networkType?: string;
 }
 
 /** Which of the four failover states is in force. Order is significant. */
@@ -276,8 +278,12 @@ export function LiveBandHero({
   onToggleFailover,
   isLoading,
   isGated = false,
+  networkType = "",
 }: LiveBandHeroProps) {
   const { t } = useTranslation("cellular");
+  const isWcdma = networkType === "WCDMA";
+  const hasNrSupport =
+    supportedBands.nsa_nr5g.length > 0 || supportedBands.sa_nr5g.length > 0;
 
   const onAir = useMemo(
     () => sortCarriers(carrierComponents),
@@ -477,15 +483,15 @@ export function LiveBandHero({
                 const detailSegments = [
                   c.earfcn === null
                     ? null
-                    : `${t("band_locking.live.tile_earfcn")} ${c.earfcn}`,
+                    : `${isWcdma ? "UARFCN" : t("band_locking.live.tile_earfcn")} ${c.earfcn}`,
                   c.pci === null
                     ? null
-                    : `${t("radio_info.bands.detail.pci")} ${c.pci}`,
+                    : `${isWcdma ? "PSC" : t("radio_info.bands.detail.pci")} ${c.pci}`,
                 ].filter((segment): segment is string => segment !== null);
                 const secondaryMetrics = [
                   c.rsrq === null
                     ? null
-                    : `${t("radio_info.bands.metric.rsrq")} ${t("band_locking.live.tile_rsrq", { value: c.rsrq })}`,
+                    : `${isWcdma ? "Ec/Io" : t("radio_info.bands.metric.rsrq")} ${t("band_locking.live.tile_rsrq", { value: c.rsrq })}`,
                   c.sinr === null
                     ? null
                     : `${t("radio_info.bands.metric.sinr")} ${t("band_locking.live.tile_sinr", { value: c.sinr })}`,
@@ -583,7 +589,7 @@ export function LiveBandHero({
                                 })}
                           </span>
                           <span className={HERO_ONAIR_TILE.RSRP_UNIT}>
-                            {t("radio_info.bands.metric.rsrp")}
+                            {isWcdma ? "RSCP" : t("radio_info.bands.metric.rsrp")}
                           </span>
                           {/* The non-chromatic channel, and the third leg of the
                               ink/bar pair. Announced for an absent reading too: an
@@ -647,7 +653,7 @@ export function LiveBandHero({
               })}
               {/* One carrier => name the absent leg rather than leave it
                   as a bare gap in the grid. */}
-              {onAir.length === 1 ? (
+              {onAir.length === 1 && hasNrSupport && !isWcdma ? (
                 <AbsentLegCell technology={onAir[0].technology} />
               ) : null}
             </div>

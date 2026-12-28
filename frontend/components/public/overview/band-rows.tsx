@@ -11,6 +11,7 @@ import {
   transitionStandard,
 } from "@/lib/motion";
 import {
+  RSRQ_THRESHOLDS,
   getSignalQuality,
   normalizeMetricValue,
   signalToProgress,
@@ -51,12 +52,15 @@ export const BAND_ROW_SHAPE = { CHIP_W, METER_H, VALUE_W } as const;
 export function SegmentedMetricToggle({
   value,
   onChange,
+  networkType,
   t,
 }: {
   value: BandMetric;
   onChange: (metric: BandMetric) => void;
+  networkType?: string;
   t: TranslateFn;
 }) {
+  const isWcdma = networkType === "WCDMA";
   const instanceId = useId();
   const [settled, setSettled] = useState(false);
   useEffect(() => {
@@ -96,7 +100,13 @@ export function SegmentedMetricToggle({
             )}
             {/* Inactive labels read by role pair — `on-surface-variant` vs the
                 primary fill's own ink — not by opacity. Container-Pair Rule. */}
-            <span className="relative">{t(`overview.metrics.${metric}`)}</span>
+            <span className="relative">
+              {isWcdma
+                ? metric === "rsrp"
+                  ? "RSCP"
+                  : "Ec/Io"
+                : t(`overview.metrics.${metric}`)}
+            </span>
           </button>
         );
       })}
@@ -180,25 +190,32 @@ export function BandRow({
   band,
   reachable,
   metric,
+  networkType,
   t,
   entranceIndex,
 }: {
   band: PublicOverviewBand;
   reachable: boolean;
   metric: BandMetric;
+  networkType?: string;
   t: TranslateFn;
   entranceIndex: number | null;
 }) {
+  const isWcdmaEcio = networkType === "WCDMA" && metric === "sinr";
   // `overview.sh:48` forwards `carrier_components[].sinr` verbatim, which on an
   // LTE carrier is AT+QCAINFO's RAW RSSNR field — 251 where the real SINR is
   // 8 dB. `getSignalQuality()` now refuses to rate that, but the printed number
   // and the meter read `value` directly, so the boundary has to be here too or
   // the splash keeps showing the lie in two of its three channels.
-  const value = normalizeMetricValue(
-    metric === "rsrp" ? band.rsrp : band.sinr,
-    metric,
-  );
-  const thresholds = BAND_METRIC_THRESHOLDS[metric];
+  const value = isWcdmaEcio
+    ? normalizeMetricValue(band.rsrq, "rsrq")
+    : normalizeMetricValue(
+        metric === "rsrp" ? band.rsrp : band.sinr,
+        metric,
+      );
+  const thresholds = isWcdmaEcio
+    ? RSRQ_THRESHOLDS
+    : BAND_METRIC_THRESHOLDS[metric];
   const quality: SignalQuality = reachable
     ? getSignalQuality(value, thresholds)
     : "none";
@@ -267,25 +284,28 @@ export function BandRow({
 export function AggregateBandRow({
   metric,
   value,
+  networkType,
   reachable,
   entranceIndex,
   t,
 }: {
   metric: BandMetric;
   value: number | null;
+  networkType?: string;
   reachable: boolean;
   entranceIndex: number | null;
   t: TranslateFn;
 }) {
-  // Everything the row needs follows from the metric, so the caller passes the
-  // metric and nothing else. It previously passed the label, the thresholds and
-  // the measurement suffix as three separate props, and that suffix arrived as
-  // a bare English string chosen in the card — an untranslated literal in the
-  // one row on this surface that had one. `BandRow` eleven lines up already
-  // routes both it and the empty state through `t()`, so this was the same file
-  // disagreeing with itself rather than a missing convention.
-  const label = t(`overview.metrics.${metric}`);
-  const thresholds = BAND_METRIC_THRESHOLDS[metric];
+  const isWcdma = networkType === "WCDMA";
+  const isWcdmaEcio = isWcdma && metric === "sinr";
+  const label = isWcdma
+    ? metric === "rsrp"
+      ? "RSCP"
+      : "Ec/Io"
+    : t(`overview.metrics.${metric}`);
+  const thresholds = isWcdmaEcio
+    ? RSRQ_THRESHOLDS
+    : BAND_METRIC_THRESHOLDS[metric];
   const quality: SignalQuality = reachable
     ? getSignalQuality(value, thresholds)
     : "none";
