@@ -109,7 +109,7 @@ func (h *VideoOptimizerHandler) HandleGet(w http.ResponseWriter, r *http.Request
 		"packets_processed":    pkts,
 		"domains_loaded":       domainsLoaded,
 		"binary_installed":     true, // Embedded tpws is always ready
-		"kernel_module_loaded": true,
+		"kernel_module_loaded": dpi.IsRedirectRuleActive(),
 		"force_tcp":            cfg.ForceTCP,
 		"force_tcp_active":     dpi.IsForceTCPActive(),
 	}

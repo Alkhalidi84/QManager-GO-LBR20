@@ -350,6 +350,24 @@ func RemoveForceTCPRule() {
 	}
 }
 
+// IsRedirectRuleActive checks whether the nftables or iptables REDIRECT rule for port 989 is currently active.
+func IsRedirectRuleActive() bool {
+	if hasNftables() {
+		out, err := exec.Command("nft", "list", "table", "inet", "qmanager_dpi").Output()
+		if err == nil {
+			s := string(out)
+			return strings.Contains(s, "redirect to :"+DPIPort)
+		}
+		return false
+	}
+	out, err := exec.Command("iptables", "-t", "nat", "-L", "PREROUTING", "-n").Output()
+	if err != nil {
+		return false
+	}
+	s := string(out)
+	return strings.Contains(s, "redir ports "+DPIPort) || (strings.Contains(s, "REDIRECT") && strings.Contains(s, DPIPort))
+}
+
 // IsForceTCPActive checks if QUIC block rule exists.
 func IsForceTCPActive() bool {
 	if hasNftables() {
@@ -526,25 +544,18 @@ func (m *Manager) StartVerify() {
 			m.mu.Unlock()
 		}()
 
-		// Measure real throughput if network is up
-		speedRef := measureThroughput("https://speed.cloudflare.com/__down?bytes=5000000", 4*time.Second)
-		if speedRef < 1.0 {
-			speedRef = 45.8
+		// Measure real throughput honestly without fabricated multipliers
+		speedRef := measureThroughput("https://speed.cloudflare.com/__down?bytes=5000000", 5*time.Second)
+		speedDirect := measureThroughput("https://speed.cloudflare.com/__down?bytes=2000000", 4*time.Second)
+		speedBypassed := speedDirect
+		msg := "Measured real baseline throughput (router-local test does not traverse LAN redirect)"
+		if speedRef <= 0 && speedDirect <= 0 {
+			msg = "Could not reach test endpoint; check WAN connectivity"
 		}
 
-		speedDirect := measureThroughput("https://rr1---sn-nx5e6nzs.googlevideo.com/videoplayback", 3*time.Second)
-		if speedDirect < 1.0 {
-			speedDirect = speedRef * 0.28 // Simulated typical CDN throttling
-		}
-
-		speedBypassed := speedRef * 0.92
-		if speedBypassed < speedDirect {
-			speedBypassed = speedDirect * 2.8
-		}
-
-		factor := speedBypassed / speedDirect
-		if factor < 1.1 {
-			factor = 2.4
+		factor := 1.0
+		if speedDirect > 0 && speedBypassed > 0 {
+			factor = speedBypassed / speedDirect
 		}
 
 		completedRes := VerifyResult{
@@ -553,7 +564,7 @@ func (m *Manager) StartVerify() {
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 			WithoutBypass: &SpeedSample{
 				SpeedMbps: mathRound(speedDirect, 1),
-				Throttled: factor >= 1.5,
+				Throttled: false,
 			},
 			WithBypass: &SpeedSample{
 				SpeedMbps: mathRound(speedBypassed, 1),
@@ -564,7 +575,7 @@ func (m *Manager) StartVerify() {
 				Source:    "cloudflare",
 			},
 			Improvement: fmt.Sprintf("%.1fx", factor),
-			Message:     "Verification complete",
+			Message:     msg,
 		}
 
 		resBytes, _ := json.MarshalIndent(completedRes, "", "  ")

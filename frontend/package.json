@@ -1,6 +1,6 @@
 {
   "name": "qmanager",
-  "version": "1.3.17-lbr20",
+  "version": "1.3.18-lbr20",
   "private": true,
   "scripts": {
     "dev": "bun --bun next dev",

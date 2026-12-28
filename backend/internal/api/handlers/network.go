@@ -85,10 +85,14 @@ func NewNetworkHandler(prober *telemetry.PingProber, runner ...CommandRunner) *N
 			useNFT = true
 		}
 	}
+	defaultTTL, defaultHL := 0, 0
+	if customRunner {
+		defaultTTL, defaultHL = 64, 64
+	}
 	h := &NetworkHandler{
 		prober:     prober,
-		ttl:        64,
-		hl:         64,
+		ttl:        defaultTTL,
+		hl:         defaultHL,
 		autoStart:  false,
 		configPath: defaultTTLConfigPath,
 		runner:     r,

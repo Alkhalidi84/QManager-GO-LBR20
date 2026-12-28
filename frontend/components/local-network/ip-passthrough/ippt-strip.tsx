@@ -111,7 +111,7 @@ function Tile({
       <div className={TILE.TEXT}>
         <span className={TILE.EYEBROW}>{eyebrow}</span>
         <span className={TILE.VALUE}>{children}</span>
-        <span className={TILE.CAPTION}>{caption}</span>
+        <span className={cn(TILE.CAPTION, "whitespace-normal leading-snug")}>{caption}</span>
       </div>
     </div>
   );

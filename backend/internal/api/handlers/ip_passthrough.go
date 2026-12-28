@@ -114,7 +114,20 @@ type IPPTSavePayload struct {
 }
 
 // Apply handles POST /api/v1/network/passthrough and /cgi-bin/quecmanager/network/ip_passthrough.sh
+func isOpenWrtHost() bool {
+	if isRunningUnderGoTest() {
+		return false
+	}
+	_, err := os.Stat("/etc/openwrt_release")
+	return err == nil
+}
+
 func (h *IPPassthroughHandler) Apply(w http.ResponseWriter, r *http.Request) {
+	if isOpenWrtHost() {
+		Error(w, http.StatusConflict, "IP Passthrough (AT+QMAP) is disabled on OpenWrt/ImmortalWrt routers where netifd manages wwan0 routing")
+		return
+	}
+
 	var p IPPTSavePayload
 	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
 		Error(w, http.StatusBadRequest, "Invalid JSON payload")

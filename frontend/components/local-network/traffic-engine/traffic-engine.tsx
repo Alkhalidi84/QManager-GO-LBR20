@@ -4,19 +4,8 @@ import * as React from "react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Loader2Icon, RefreshCcwIcon, Trash2Icon } from "lucide-react";
+import { RefreshCcwIcon } from "lucide-react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Banner, bannerActionVariants } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,7 +27,6 @@ import {
   CARD_PAIR_WIDE,
   PAGE_HEAD,
   PAGE_ROOT,
-  PILL_ACTION,
   TILE,
 } from "./shapes";
 import type { DpiEngineStatus, DpiMode } from "@/types/traffic-engine";
@@ -315,44 +303,9 @@ const TrafficEngine = () => {
 
           {installed ? (
             <div className={PAGE_HEAD.ACTIONS}>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="tonal-neutral"
-                    disabled={videoOptimizer.isUninstalling}
-                    className={PILL_ACTION}
-                  >
-                    {videoOptimizer.isUninstalling ? (
-                      <Loader2Icon className="size-4 animate-spin" />
-                    ) : (
-                      <Trash2Icon className="size-4" />
-                    )}
-                    {t("trafficEngine.uninstall.button")}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("trafficEngine.uninstall.title")}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("trafficEngine.uninstall.description")}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel disabled={videoOptimizer.isUninstalling}>
-                      {t("trafficEngine.uninstall.cancel")}
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => {
-                        videoOptimizer.uninstallBinary();
-                      }}
-                      disabled={videoOptimizer.isUninstalling}
-                    >
-                      {t("trafficEngine.uninstall.confirm")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1 font-mono text-[11px] font-medium text-violet-300">
+                Built-in tpws · nftables
+              </span>
             </div>
           ) : null}
         </div>

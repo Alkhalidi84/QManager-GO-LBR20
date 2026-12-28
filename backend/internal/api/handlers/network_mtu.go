@@ -19,9 +19,27 @@ var (
 // NetworkMTUHandler manages WAN/interface MTU configurations.
 type NetworkMTUHandler struct{}
 
-// NewNetworkMTUHandler creates a NetworkMTUHandler.
+// NewNetworkMTUHandler creates a NetworkMTUHandler and reapplies any persisted custom MTU.
 func NewNetworkMTUHandler() *NetworkMTUHandler {
-	return &NetworkMTUHandler{}
+	h := &NetworkMTUHandler{}
+	if !isRunningUnderGoTest() {
+		if data, err := os.ReadFile(mtuFirewallFile); err == nil && len(data) > 0 {
+			for _, l := range strings.Split(string(data), "\n") {
+				if strings.Contains(l, "mtu") {
+					parts := strings.Fields(l)
+					for i, p := range parts {
+						if p == "mtu" && i+1 < len(parts) {
+							if val, err := strconv.Atoi(parts[i+1]); err == nil && val >= 576 && val <= 9000 {
+								_ = applyMTUToInterfaces(val)
+								return h
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return h
 }
 
 // GetMTU handles GET /api/v1/network/mtu and /cgi-bin/quecmanager/network/mtu.sh
