@@ -158,7 +158,7 @@ const HomeComponent = () => {
               />
             </div>
           )}
-          {networkType !== "LTE" && (
+          {networkType.includes("5G") && (
             <div className={BAND.STRETCH}>
               <SignalStatusCard
                 family="nr"

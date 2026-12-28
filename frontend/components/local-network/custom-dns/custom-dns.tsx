@@ -187,6 +187,16 @@ const CustomDnsComponent = () => {
             description={t(`${K}.corrupt.body`)}
           />
         </motion.div>
+      ) : settings?.currentUpstream?.some((u) =>
+          u.trim().startsWith("127.0.0.1#"),
+        ) ? (
+        <motion.div variants={staggerItem}>
+          <Banner
+            role="stale"
+            title="Local DNS Proxy Active (127.0.0.1#6053)"
+            description="dnsmasq is currently forwarding queries to a local tunnel/proxy resolver. Overriding upstream DNS servers here may disrupt tunnel routing."
+          />
+        </motion.div>
       ) : null}
 
       <motion.div variants={staggerItem}>

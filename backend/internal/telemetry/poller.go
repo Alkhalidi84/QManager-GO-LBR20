@@ -306,6 +306,7 @@ type Poller struct {
 
 	pollCount              uint64
 	queryIdentitiesActive int32
+	taInitialized         bool
 }
 
 const (
@@ -442,9 +443,12 @@ func (p *Poller) queryIdentities(ctx context.Context) {
 		p.supportedSABands = ""
 	}
 
-	_, _ = runCmd(`AT+QNWCFG="lte_time_advance",1`)
-	if !isEG18 {
-		_, _ = runCmd(`AT+QNWCFG="nr5g_time_advance",1`)
+	if !p.taInitialized {
+		_, _ = runCmd(`AT+QNWCFG="lte_time_advance",1`)
+		if !isEG18 {
+			_, _ = runCmd(`AT+QNWCFG="nr5g_time_advance",1`)
+		}
+		p.taInitialized = true
 	}
 
 	if res, err := runCmd("AT+CFUN?"); err == nil {
@@ -516,7 +520,7 @@ func (p *Poller) queryIdentities(ctx context.Context) {
 		p.supportedNSABands = ""
 		p.supportedSABands = ""
 	}
-	if p.supportedLTEBands == "" || p.supportedLTEBands == DefaultSupportedLTEBands {
+	if !isEG18 && (p.supportedLTEBands == "" || p.supportedLTEBands == DefaultSupportedLTEBands) {
 		if res, err := runCmd(`AT+QNWPREFCFG="policy_band"`); err == nil {
 			info := atengine.ParsePolicyBand(res.Raw)
 			if info.LTEBands != "" {

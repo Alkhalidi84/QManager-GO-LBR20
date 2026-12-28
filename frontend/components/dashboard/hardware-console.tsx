@@ -733,7 +733,16 @@ export function HardwareConsole({
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0F1726]/90 px-3.5 py-2">
+            <div
+              className={cn(
+                "flex flex-col justify-between rounded-lg border bg-[#0F1726]/90 px-3.5 py-2",
+                temp != null && temp >= 75
+                  ? "border-destructive/60"
+                  : temp != null && temp >= 72
+                    ? "border-[#F59E0B]/65"
+                    : "border-[#F59E0B]/35",
+              )}
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-semibold tracking-[0.08em] text-[#FCD34D]/90 uppercase">
                   Core Temp
@@ -759,7 +768,23 @@ export function HardwareConsole({
                   />
                 </div>
                 <div className="mt-1.5 flex items-center justify-between font-mono text-[9.5px] text-on-surface-variant/80">
-                  <span>NORMAL</span>
+                  <span
+                    className={cn(
+                      temp != null && temp >= 75
+                        ? "font-semibold text-destructive-on-surface"
+                        : temp != null && temp >= 72
+                          ? "font-semibold text-warning-on-surface"
+                          : undefined,
+                    )}
+                  >
+                    {temp != null && temp >= 75
+                      ? "HIGH · THROTTLE RISK"
+                      : temp != null && temp >= 72
+                        ? "THERMAL ALERT"
+                        : temp != null && temp >= 65
+                          ? "WARM"
+                          : "NORMAL"}
+                  </span>
                   <span>85°C MAX</span>
                 </div>
               </div>

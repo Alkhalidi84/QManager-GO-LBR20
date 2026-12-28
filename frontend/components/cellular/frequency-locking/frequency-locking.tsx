@@ -283,11 +283,12 @@ export const FrequencyLockingComponent = () => {
 
       <motion.div
         className={
-          modemData &&
-          !modemData.device.supported_nsa_nr5g_bands?.trim() &&
-          !modemData.device.supported_sa_nr5g_bands?.trim()
-            ? "grid grid-cols-1 gap-4"
-            : CARD_GRID
+          Boolean(
+            modemData?.device?.supported_nsa_nr5g_bands?.trim() ||
+              modemData?.device?.supported_sa_nr5g_bands?.trim(),
+          )
+            ? CARD_GRID
+            : "grid grid-cols-1 gap-4"
         }
         variants={staggerContainer}
       >
@@ -307,11 +308,10 @@ export const FrequencyLockingComponent = () => {
           />
         </motion.div>
 
-        {(!modemData ||
-          Boolean(
-            modemData.device.supported_nsa_nr5g_bands?.trim() ||
-              modemData.device.supported_sa_nr5g_bands?.trim(),
-          )) && (
+        {Boolean(
+          modemData?.device?.supported_nsa_nr5g_bands?.trim() ||
+            modemData?.device?.supported_sa_nr5g_bands?.trim(),
+        ) && (
         <motion.div variants={staggerItem} className={CARD_CELL}>
           <NrFreqCard
             draft={nrDraft}

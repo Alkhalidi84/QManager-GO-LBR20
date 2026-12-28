@@ -316,7 +316,7 @@ export function CellularSettingsCard({
 
   const rowDirty = (key: WritableSettingKey) => dirtyFields.has(key);
 
-  const isSingleSimHardware = isLteOnlyModem && form.dualSlot === null;
+  const isSingleSimHardware = isLteOnlyModem;
 
   const simRows: RowDef[] = [
     ...(!isSingleSimHardware

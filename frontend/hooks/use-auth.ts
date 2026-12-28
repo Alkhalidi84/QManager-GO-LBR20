@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 const CHECK_ENDPOINT = "/cgi-bin/quecmanager/auth/check.sh";
 const LOGIN_ENDPOINT = "/cgi-bin/quecmanager/auth/login.sh";
@@ -78,13 +79,14 @@ const NO_LOCKOUT: LockoutState = {
 };
 
 export function useLogin() {
+  const router = useRouter();
   const [status, setStatus] = useState<LoginStatus>("loading");
   const [lockout, setLockout] = useState<LockoutState>(NO_LOCKOUT);
 
   useEffect(() => {
     // If already logged in, redirect to dashboard
     if (isLoggedIn()) {
-      window.location.href = "/dashboard/";
+      router.replace("/dashboard/");
       return;
     }
 
@@ -122,7 +124,7 @@ export function useLogin() {
         // Default to setup_required so onboarding isn't silently skipped.
         setStatus("setup_required");
       });
-  }, []);
+  }, [router]);
 
   const login = useCallback(
     async (password: string): Promise<LoginResult> => {
@@ -136,7 +138,7 @@ export function useLogin() {
 
         if (data.success) {
           // Cookie is set by the backend — just redirect
-          window.location.href = "/dashboard/";
+          router.replace("/dashboard/");
           return { success: true };
         }
 
@@ -179,7 +181,7 @@ export function useLogin() {
         return { success: false, error: "network", detail: "Connection failed" };
       }
     },
-    []
+    [router]
   );
 
   const setup = useCallback(
@@ -196,7 +198,7 @@ export function useLogin() {
         const data = await resp.json();
 
         if (data.success) {
-          window.location.href = "/dashboard/";
+          router.replace("/dashboard/");
           return { success: true };
         }
 
@@ -208,7 +210,7 @@ export function useLogin() {
         return { success: false, error: "Connection failed" };
       }
     },
-    []
+    [router]
   );
 
   return { status, login, setup, lockout };
