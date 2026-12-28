@@ -103,11 +103,18 @@ const LEARN_MORE_URL =
 
 const K = "core_settings.fplmn";
 
-/** The CGI envelope. `has_entries` is the only field this surface consumes. */
+interface FplmnEntry {
+  index: number;
+  mcc: string;
+  mnc: string;
+  plmn: string;
+}
+
 interface FplmnResponse {
   success?: boolean;
   has_entries?: boolean;
-  /** 24 hex chars. Fetched by the backend, not yet surfaced — see the header. */
+  fplmns?: FplmnEntry[];
+  count?: number;
   raw_data?: string;
   detail?: string;
 }
@@ -129,6 +136,7 @@ export function FPLMNCard() {
   const { t } = useTranslation("cellular");
 
   const [hasEntries, setHasEntries] = React.useState<boolean | null>(null);
+  const [entries, setEntries] = React.useState<FplmnEntry[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isClearing, setIsClearing] = React.useState(false);
   const [fetchError, setFetchError] = React.useState<string | null>(null);
@@ -174,6 +182,7 @@ export function FPLMNCard() {
         setHasEntries(
           typeof data.has_entries === "boolean" ? data.has_entries : null,
         );
+        setEntries(Array.isArray(data.fplmns) ? data.fplmns : []);
       } else {
         setFetchError(data.detail || tRef.current(`${K}.errors.read_failed`));
       }
@@ -253,10 +262,15 @@ export function FPLMNCard() {
       : undefined;
 
   return (
-    <Card className={CARD_SHELL}>
-      {/* No icon in a CardHeader, ever. */}
+    <Card className={`${CARD_SHELL} relative overflow-hidden`}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED]/85 via-[#38BDF8]/75 to-[#8B5CF6]/85" />
       <CardHeader className={CARD_PAD}>
-        <CardTitle className={CARD_TITLE}>{t(`${K}.card.title`)}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className={CARD_TITLE}>{t(`${K}.card.title`)}</CardTitle>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-cyan-300">
+            EF_FPLMN · {state === "entries" ? `${entries.length} blocked` : "SIM"}
+          </span>
+        </div>
         <CardDescription>
           {t(`${K}.card.description`)}{" "}
           <a
@@ -308,6 +322,39 @@ export function FPLMNCard() {
                   : t(`${K}.actions.refresh`)
               }
             />
+
+            {state === "entries" && entries.length > 0 ? (
+              <div className="rounded-xl border border-rose-500/25 bg-[#0b101d]/85 p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-[0.06em] text-rose-300">
+                    Blocked PLMNs on SIM ({entries.length})
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    3GPP EF_FPLMN (0x6F7B)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
+                  {entries.map((entry) => (
+                    <div
+                      key={`${entry.index}-${entry.plmn}`}
+                      className="flex items-center justify-between rounded-lg border border-white/10 border-l-[3px] border-l-rose-500 bg-black/30 px-3.5 py-2.5"
+                    >
+                      <div>
+                        <div className="font-mono text-sm font-semibold text-foreground">
+                          PLMN {entry.plmn}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                          MCC {entry.mcc} · MNC {entry.mnc}
+                        </div>
+                      </div>
+                      <span className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-rose-300">
+                        #{entry.index}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             {state === "entries" ? (
               <div className={CONDITION_ACTIONS}>
