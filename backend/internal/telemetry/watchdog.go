@@ -281,7 +281,7 @@ func (w *Watchdog) escalateAndRecoverLocked(cfg config.WatchcatConfig, now time.
 	case 2:
 		// Tier 2: CFUN Soft Radio Restart (skip if 4G tower lock is active)
 		if w.engine != nil {
-			if lockResp, err := w.engine.ExecHigh(ctx, `AT+QNWLOCK="common/4g"`); err == nil && isActive4GLock(lockResp) {
+			if lockResp, err := w.engine.ExecHigh(ctx, `AT+QNWLOCK="common/4g"`); err == nil && lockResp != nil && isActive4GLock(lockResp.Raw) {
 				log.Println("[Watchdog] Tier 2 skipped: active 4G cell lock detected")
 				GetGlobalHistory().RecordEvent(NetworkEventItem{
 					Timestamp: now.Unix(),
