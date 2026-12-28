@@ -252,25 +252,6 @@ export function HardwareConsole({
               )}
             />
 
-            {/* Bidirectional optical bridge traffic glow: TX (Router -> EG18-EA) & RX (EG18-EA -> Router) */}
-            {reachable && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className={cn(
-                    "qm-pcb-mask-upper qm-pcb-laser-tx pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-700 ease-in-out",
-                    txActive ? "opacity-100" : "opacity-65",
-                  )}
-                />
-                <div
-                  aria-hidden="true"
-                  className={cn(
-                    "qm-pcb-mask-lower qm-pcb-laser-rx pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-700 ease-in-out",
-                    rxActive ? "opacity-100" : "opacity-65",
-                  )}
-                />
-              </>
-            )}
 
             {/* Pixel-exact SVG leader lines + bidirectional optical photon comets (TX / RX) */}
             <svg
@@ -279,14 +260,14 @@ export function HardwareConsole({
               aria-hidden="true"
             >
               <defs>
-                {/* Calibrated S-curve fiber paths extracted from bridge alpha masks */}
+                {/* Pixel-calibrated dual optical fiber lanes aligned to LBR20 -> EG18-EA glass conduit */}
                 <path
                   id="qm-tx-fiber-path"
-                  d="M 391 299 C 455 312, 495 298, 529 289 C 565 279, 610 271, 667 275"
+                  d="M 388 286 C 445 299, 495 286, 540 272 C 585 258, 625 258, 665 264"
                 />
                 <path
                   id="qm-rx-fiber-path"
-                  d="M 659 294 C 605 291, 565 299, 524 311 C 482 323, 440 328, 390 318"
+                  d="M 658 283 C 610 277, 565 283, 520 295 C 475 307, 435 314, 388 304"
                 />
                 <linearGradient id="qm-tx-comet-tail" x1="0%" y1="50%" x2="100%" y2="50%">
                   <stop offset="0%" stopColor="#7C3AED" stopOpacity="0" />
@@ -312,43 +293,82 @@ export function HardwareConsole({
                 </radialGradient>
               </defs>
 
-              {/* High-contrast bidirectional photon comets along optical bridge */}
+              {/* Calibrated dual-lane optical fiber stream (TX violet upper, RX cyan lower) */}
               {reachable && (
                 <g style={{ mixBlendMode: "screen" }}>
-                  {/* Subtle glowing guide filaments */}
+                  {/* Soft ambient lane halos */}
                   <use
                     href="#qm-tx-fiber-path"
                     fill="none"
                     stroke="#A855F7"
-                    strokeWidth="2.2"
-                    strokeOpacity={txActive ? 0.34 : 0.2}
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeOpacity={txActive ? 0.2 : 0.1}
                   />
                   <use
                     href="#qm-rx-fiber-path"
                     fill="none"
                     stroke="#22D3EE"
-                    strokeWidth="2.2"
-                    strokeOpacity={rxActive ? 0.34 : 0.2}
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeOpacity={rxActive ? 0.2 : 0.1}
                   />
 
-                  {/* Lightweight TX photon comet (Orbi -> EG18-EA, violet-white) */}
-                  {[0].map((delay, idx) => (
+                  {/* Flowing optical data streams */}
+                  <use
+                    href="#qm-tx-fiber-path"
+                    fill="none"
+                    stroke="#D8B4FE"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeDasharray="12 22"
+                    strokeOpacity={txActive ? 0.65 : 0.35}
+                  >
+                    <animate
+                      attributeName="stroke-dashoffset"
+                      from="34"
+                      to="0"
+                      dur={txActive ? "0.85s" : "1.6s"}
+                      repeatCount="indefinite"
+                    />
+                  </use>
+                  <use
+                    href="#qm-rx-fiber-path"
+                    fill="none"
+                    stroke="#67E8F9"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeDasharray="12 22"
+                    strokeOpacity={rxActive ? 0.65 : 0.35}
+                  >
+                    <animate
+                      attributeName="stroke-dashoffset"
+                      from="34"
+                      to="0"
+                      dur={rxActive ? "0.78s" : "1.5s"}
+                      repeatCount="indefinite"
+                    />
+                  </use>
+
+                  {/* 2 staggered TX photon packets (Router -> EG18-EA, violet-white) */}
+                  {[0, 0.85].map((delay, idx) => (
                     <g
                       key={`tx-comet-${idx}`}
-                      opacity={txActive ? 0.95 : 0.7}
+                      opacity={txActive ? 1 : 0.72}
                     >
                       <rect
-                        x="-36"
-                        y="-2.4"
-                        width="38"
-                        height="4.8"
-                        rx="2.4"
+                        x="-42"
+                        y="-2.2"
+                        width="44"
+                        height="4.4"
+                        rx="2.2"
                         fill="url(#qm-tx-comet-tail)"
                       />
-                      <circle cx="1.5" cy="0" r="3.4" fill="#FFFFFF" />
-                      <circle cx="1.5" cy="0" r="6.2" fill="#C084FC" opacity="0.45" />
+                      <circle cx="1.5" cy="0" r="6.5" fill="#C084FC" opacity="0.34" />
+                      <circle cx="1.5" cy="0" r="3.4" fill="#F3E8FF" opacity="0.92" />
+                      <circle cx="1.8" cy="0" r="1.9" fill="#FFFFFF" />
                       <animateMotion
-                        dur={txActive ? "1.65s" : "2.35s"}
+                        dur={txActive ? "1.65s" : "2.45s"}
                         begin={`${delay}s`}
                         repeatCount="indefinite"
                         rotate="auto"
@@ -359,24 +379,25 @@ export function HardwareConsole({
                     </g>
                   ))}
 
-                  {/* Lightweight RX photon comet (EG18-EA -> Orbi, cyan-white) */}
-                  {[0.35].map((delay, idx) => (
+                  {/* 2 staggered RX photon packets (EG18-EA -> Router, cyan-white) */}
+                  {[0.3, 1.05].map((delay, idx) => (
                     <g
                       key={`rx-comet-${idx}`}
-                      opacity={rxActive ? 0.95 : 0.7}
+                      opacity={rxActive ? 1 : 0.72}
                     >
                       <rect
-                        x="-38"
-                        y="-2.5"
-                        width="40"
-                        height="5"
-                        rx="2.5"
+                        x="-44"
+                        y="-2.2"
+                        width="46"
+                        height="4.4"
+                        rx="2.2"
                         fill="url(#qm-rx-comet-tail)"
                       />
-                      <circle cx="1.5" cy="0" r="3.5" fill="#FFFFFF" />
-                      <circle cx="1.5" cy="0" r="6.4" fill="#22D3EE" opacity="0.48" />
+                      <circle cx="1.5" cy="0" r="6.5" fill="#22D3EE" opacity="0.36" />
+                      <circle cx="1.5" cy="0" r="3.4" fill="#ECFEFF" opacity="0.92" />
+                      <circle cx="1.8" cy="0" r="1.9" fill="#FFFFFF" />
                       <animateMotion
-                        dur={rxActive ? "1.5s" : "2.15s"}
+                        dur={rxActive ? "1.5s" : "2.25s"}
                         begin={`${delay}s`}
                         repeatCount="indefinite"
                         rotate="auto"
@@ -387,51 +408,100 @@ export function HardwareConsole({
                     </g>
                   ))}
 
-                  {/* Subtle optical collar / chip arrival blooms */}
-                  <circle cx="667" cy="275" r="11" fill="url(#qm-tx-arrival-glow)">
+                  {/* Synchronized optical terminal arrival blooms */}
+                  <circle cx="665" cy="264" r="10" fill="url(#qm-tx-arrival-glow)">
                     <animate
                       attributeName="opacity"
-                      values="0.25;0.95;0.3"
-                      dur={txActive ? "1.65s" : "2.35s"}
+                      values="0.2;0.95;0.25"
+                      dur={txActive ? "1.65s" : "2.45s"}
                       repeatCount="indefinite"
                     />
                   </circle>
-                  <circle cx="390" cy="318" r="11" fill="url(#qm-rx-arrival-glow)">
+                  <circle cx="388" cy="304" r="10" fill="url(#qm-rx-arrival-glow)">
                     <animate
                       attributeName="opacity"
-                      values="0.25;0.95;0.3"
-                      dur={rxActive ? "1.5s" : "2.15s"}
+                      values="0.2;0.95;0.25"
+                      dur={rxActive ? "1.5s" : "2.25s"}
                       repeatCount="indefinite"
                     />
                   </circle>
                 </g>
               )}
 
-              {/* TX / RX directional micro indicators above/below optical bridge */}
-              <text
-                x="530"
-                y="255"
-                textAnchor="middle"
-                fill="#C4B5FD"
-                fontSize="13"
-                fontFamily="ui-monospace, monospace"
-                fontWeight="600"
-                opacity="0.88"
-              >
-                TX ▸
-              </text>
-              <text
-                x="530"
-                y="347"
-                textAnchor="middle"
-                fill="#67E8F9"
-                fontSize="13"
-                fontFamily="ui-monospace, monospace"
-                fontWeight="600"
-                opacity="0.88"
-              >
-                ◂ RX
-              </text>
+              {/* Directional TX (upper violet) & RX (lower cyan) pointer badges */}
+              <g>
+                <line
+                  x1="525"
+                  y1="246"
+                  x2="525"
+                  y2="270"
+                  stroke="#C084FC"
+                  strokeWidth="1.2"
+                  strokeOpacity="0.72"
+                />
+                <circle cx="525" cy="272" r="2.6" fill="#D8B4FE" />
+                <rect
+                  x="491"
+                  y="224"
+                  width="68"
+                  height="22"
+                  rx="11"
+                  fill="#0B111C"
+                  fillOpacity="0.88"
+                  stroke="#A855F7"
+                  strokeOpacity="0.6"
+                  strokeWidth="1"
+                />
+                <circle cx="504" cy="235" r="2.8" fill={txActive ? "#C084FC" : "#7C3AED"} />
+                <text
+                  x="532"
+                  y="239.5"
+                  textAnchor="middle"
+                  fill="#E9D5FF"
+                  fontSize="11.5"
+                  fontFamily="ui-monospace, monospace"
+                  fontWeight="700"
+                >
+                  TX ▸
+                </text>
+              </g>
+
+              <g>
+                <line
+                  x1="525"
+                  y1="322"
+                  x2="525"
+                  y2="298"
+                  stroke="#22D3EE"
+                  strokeWidth="1.2"
+                  strokeOpacity="0.72"
+                />
+                <circle cx="525" cy="295" r="2.6" fill="#67E8F9" />
+                <rect
+                  x="491"
+                  y="322"
+                  width="68"
+                  height="22"
+                  rx="11"
+                  fill="#0B111C"
+                  fillOpacity="0.88"
+                  stroke="#06B6D4"
+                  strokeOpacity="0.6"
+                  strokeWidth="1"
+                />
+                <circle cx="546" cy="333" r="2.8" fill={rxActive ? "#22D3EE" : "#0891B2"} />
+                <text
+                  x="518"
+                  y="337.5"
+                  textAnchor="middle"
+                  fill="#CFFAFE"
+                  fontSize="11.5"
+                  fontFamily="ui-monospace, monospace"
+                  fontWeight="700"
+                >
+                  ◂ RX
+                </text>
+              </g>
 
               {/* Left SMA1 pointer: (248, 438) -> left label */}
               <polyline

@@ -462,7 +462,7 @@ export function CarrierAggregationComponent({
               {aggregating ? t("ca.aggregated") : t("ca.bandwidth")}
             </span>
             <Link
-              href="/cellular/band-locking/"
+              href="/cellular/cell-locking/"
               prefetch={false}
               className="ml-2 hidden items-center gap-1 rounded-pill border border-border/70 bg-surface-container-high/70 px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant transition-colors hover:border-primary/45 hover:text-foreground sm:inline-flex"
             >
