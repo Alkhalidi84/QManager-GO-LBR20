@@ -91,16 +91,15 @@ function bandCount(colonDelimited: string): number {
  * n78 on both legs pins one band, not two, and printing "2 NR" for it would
  * overstate what the lock actually does.
  */
-function bandCounts(config: ConnectionScenario["config"]): {
+function bandCounts(config: Partial<ConnectionScenario["config"]> | undefined): {
   lte: number;
   nr: number;
 } {
-  const nr = new Set(
-    [...config.sa_nr_bands.split(":"), ...config.nsa_nr_bands.split(":")].filter(
-      Boolean,
-    ),
-  );
-  return { lte: bandCount(config.lte_bands), nr: nr.size };
+  const sa = typeof config?.sa_nr_bands === "string" ? config.sa_nr_bands : "";
+  const nsa = typeof config?.nsa_nr_bands === "string" ? config.nsa_nr_bands : "";
+  const lte = typeof config?.lte_bands === "string" ? config.lte_bands : "";
+  const nr = new Set([...sa.split(":"), ...nsa.split(":")].filter(Boolean));
+  return { lte: bandCount(lte), nr: nr.size };
 }
 
 /**

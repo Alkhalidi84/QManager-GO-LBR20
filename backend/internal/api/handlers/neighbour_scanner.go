@@ -214,6 +214,29 @@ func ParseNeighbourCellOutput(raw string) []NeighbourCell {
 					sinrPtr = &v
 				}
 			}
+		} else if strings.EqualFold(netType, "WCDMA") {
+			// EG18-EA WCDMA neighbourcell: "neighbourcell","WCDMA",<uarfcn>,<rssi*10>,<psc>,<rscp*10>,<ecno*10>,...
+			if len(parts) >= 4 {
+				if v, ok := parseSignedInt(parts[3]); ok {
+					rssi := v / 10
+					rssiPtr = &rssi
+				}
+			}
+			if len(parts) >= 5 {
+				pci, _ = strconv.Atoi(strings.TrimSpace(parts[4]))
+			}
+			if len(parts) >= 6 {
+				if v, ok := parseSignedInt(parts[5]); ok {
+					rsrp = v / 10
+				}
+			}
+			if len(parts) >= 7 {
+				if v, ok := parseSignedInt(parts[6]); ok {
+					ecno := v / 10
+					rsrqPtr = &ecno
+				}
+			}
+			cellType = "intra"
 		} else if strings.EqualFold(netType, "NR5G") || strings.EqualFold(netType, "NR5G-NSA") {
 			// NR5G: parts[4] = rsrp, parts[5] = rsrq, parts[6] = sinr
 			if len(parts) >= 5 {
@@ -233,7 +256,7 @@ func ParseNeighbourCellOutput(raw string) []NeighbourCell {
 			}
 		}
 
-		// Calculate band from EARFCN if available
+		// Calculate band from EARFCN/UARFCN if available
 		band := 0
 		if earfcn > 0 {
 			if strings.EqualFold(netType, "LTE") {
@@ -241,6 +264,19 @@ func ParseNeighbourCellOutput(raw string) []NeighbourCell {
 				if len(calc.MatchingBands) > 0 {
 					bStr := strings.TrimPrefix(calc.MatchingBands[0].Band, "B")
 					band, _ = strconv.Atoi(bStr)
+				}
+			} else if strings.EqualFold(netType, "WCDMA") {
+				switch {
+				case earfcn >= 10562 && earfcn <= 10838:
+					band = 1
+				case earfcn >= 2937 && earfcn <= 3088:
+					band = 8
+				case earfcn >= 4357 && earfcn <= 4458:
+					band = 5
+				case earfcn >= 9662 && earfcn <= 9938:
+					band = 2
+				case earfcn >= 1537 && earfcn <= 1738:
+					band = 4
 				}
 			} else {
 				calc := CalculateNRFrequency(earfcn)

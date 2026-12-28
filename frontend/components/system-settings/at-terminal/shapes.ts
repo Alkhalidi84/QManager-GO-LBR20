@@ -227,7 +227,7 @@ export const GATE = {
    */
   ACTION_BASE: `inline-flex items-center justify-center transition-colors duration-[var(--duration-quick)] ease-out ${PILL_ACTION}`,
   CONFIRM:
-    "bg-on-warning-container text-warning-container hover:bg-on-warning-container/90 focus-visible:ring-on-warning-container",
+    "bg-warning text-warning-foreground hover:bg-warning/90 focus-visible:ring-warning",
   DISMISS:
     "bg-on-warning-container/10 hover:bg-on-warning-container/15 focus-visible:ring-on-warning-container",
 } as const;

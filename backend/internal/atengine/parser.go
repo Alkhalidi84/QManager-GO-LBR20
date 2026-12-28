@@ -185,6 +185,12 @@ func ParseQENGServingCell(raw string) *CellInfo {
 					info.EARFCN, _ = strconv.Atoi(parts[6])
 					info.PCID, _ = strconv.Atoi(parts[7])
 					info.RSRP, _ = strconv.Atoi(parts[9])
+					if len(parts) >= 11 && parts[10] != "-" {
+						info.RSRQ, _ = strconv.Atoi(parts[10])
+					}
+					if b := uarfcnToBand(info.EARFCN); b != "" {
+						info.Band = b
+					}
 				}
 			}
 		}
@@ -940,3 +946,21 @@ func ParsePolicyBand(raw string) SupportedBandsInfo {
 	return info
 }
 
+
+// uarfcnToBand maps common 3G UTRA-FDD downlink UARFCNs to band labels.
+func uarfcnToBand(uarfcn int) string {
+	switch {
+	case uarfcn >= 10562 && uarfcn <= 10838:
+		return "B1"
+	case uarfcn >= 2937 && uarfcn <= 3088:
+		return "B8"
+	case uarfcn >= 4357 && uarfcn <= 4458:
+		return "B5"
+	case uarfcn >= 9662 && uarfcn <= 9938:
+		return "B2"
+	case uarfcn >= 1537 && uarfcn <= 1738:
+		return "B4"
+	default:
+		return ""
+	}
+}

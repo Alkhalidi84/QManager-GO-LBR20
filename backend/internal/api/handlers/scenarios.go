@@ -22,18 +22,66 @@ var (
 	defaultActiveScenarioPath = "/etc/qmanager/active_scenario"
 )
 
+// ScenarioConfig matches the frontend ConnectionScenario.config shape.
+type ScenarioConfig struct {
+	NetworkMode string `json:"network_mode"`
+	LTEBands    string `json:"lte_bands"`
+	NSANRBands  string `json:"nsa_nr_bands"`
+	SANRBands   string `json:"sa_nr_bands"`
+}
+
 // ScenarioDefinition represents a custom or built-in scenario configuration.
 type ScenarioDefinition struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	ModePref    string   `json:"mode_pref"` // "AUTO", "LTE", "NR5G", "LTE:NR5G", etc.
-	LTEBands    []string `json:"lte_bands,omitempty"`
-	NRNSABands  []string `json:"nr_nsa_bands,omitempty"`
-	NRSABands   []string `json:"nr_sa_bands,omitempty"`
-	IsBuiltin   bool     `json:"is_builtin,omitempty"`
-	CreatedAt   int64    `json:"created_at,omitempty"`
-	UpdatedAt   int64    `json:"updated_at,omitempty"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Description string          `json:"description,omitempty"`
+	Icon        string          `json:"icon,omitempty"`
+	ModePref    string          `json:"mode_pref"` // "AUTO", "LTE", "NR5G", "LTE:NR5G", etc.
+	LTEBands    []string        `json:"lte_bands,omitempty"`
+	NRNSABands  []string        `json:"nr_nsa_bands,omitempty"`
+	NRSABands   []string        `json:"nr_sa_bands,omitempty"`
+	Config      *ScenarioConfig `json:"config,omitempty"`
+	IsBuiltin   bool            `json:"is_builtin,omitempty"`
+	CreatedAt   int64           `json:"created_at,omitempty"`
+	UpdatedAt   int64           `json:"updated_at,omitempty"`
+}
+
+func normalizeScenarioConfig(s *ScenarioDefinition) {
+	if s.Config == nil {
+		s.Config = &ScenarioConfig{
+			NetworkMode: s.ModePref,
+			LTEBands:    strings.Join(s.LTEBands, ":"),
+			NSANRBands:  strings.Join(s.NRNSABands, ":"),
+			SANRBands:   strings.Join(s.NRSABands, ":"),
+		}
+	} else {
+		if s.ModePref == "" && s.Config.NetworkMode != "" {
+			s.ModePref = s.Config.NetworkMode
+		}
+		if len(s.LTEBands) == 0 && strings.TrimSpace(s.Config.LTEBands) != "" {
+			s.LTEBands = splitNonEmpty(s.Config.LTEBands, ":")
+		}
+		if len(s.NRNSABands) == 0 && strings.TrimSpace(s.Config.NSANRBands) != "" {
+			s.NRNSABands = splitNonEmpty(s.Config.NSANRBands, ":")
+		}
+		if len(s.NRSABands) == 0 && strings.TrimSpace(s.Config.SANRBands) != "" {
+			s.NRSABands = splitNonEmpty(s.Config.SANRBands, ":")
+		}
+		s.Config.NetworkMode = s.ModePref
+		s.Config.LTEBands = strings.Join(s.LTEBands, ":")
+		s.Config.NSANRBands = strings.Join(s.NRNSABands, ":")
+		s.Config.SANRBands = strings.Join(s.NRSABands, ":")
+	}
+}
+
+func splitNonEmpty(raw, sep string) []string {
+	var out []string
+	for _, p := range strings.Split(raw, sep) {
+		if t := strings.TrimSpace(p); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // ScenarioHandler handles connection scenarios CRUD, activation, and status.
@@ -135,6 +183,7 @@ func (h *ScenarioHandler) List(w http.ResponseWriter, r *http.Request) {
 			if err := json.Unmarshal(data, &s); err != nil {
 				continue
 			}
+			normalizeScenarioConfig(&s)
 			scenarios = append(scenarios, s)
 		}
 	}
@@ -174,10 +223,12 @@ func (h *ScenarioHandler) Save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	normalizeScenarioConfig(&s)
 	s.ModePref = strings.ToUpper(strings.TrimSpace(s.ModePref))
 	if s.ModePref == "" {
 		s.ModePref = "AUTO"
 	}
+	normalizeScenarioConfig(&s)
 
 	h.mu.Lock()
 	defer h.mu.Unlock()

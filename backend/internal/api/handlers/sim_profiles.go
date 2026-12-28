@@ -250,10 +250,42 @@ func (h *SIMProfileHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Save handles POST /api/v1/cellular/profiles and POST /cgi-bin/quecmanager/profiles/save.sh
 func (h *SIMProfileHandler) Save(w http.ResponseWriter, r *http.Request) {
-	var p SIMProfile
-	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+	var req struct {
+		SIMProfile
+		SIMICCID string `json:"sim_iccid"`
+		MNO      string `json:"mno"`
+		APNName  string `json:"apn_name"`
+		PDPType  string `json:"pdp_type"`
+		CID      int    `json:"cid"`
+		IMEI     string `json:"imei"`
+		TTL      *int   `json:"ttl"`
+		HL       *int   `json:"hl"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		Error(w, http.StatusBadRequest, "Invalid profile payload")
 		return
+	}
+	p := req.SIMProfile
+	if p.ICCID == "" && req.SIMICCID != "" {
+		p.ICCID = strings.TrimSpace(req.SIMICCID)
+	}
+	if p.Settings.APN == "" && req.APNName != "" {
+		p.Settings.APN = strings.TrimSpace(req.APNName)
+	}
+	if p.Settings.PDPType == "" && req.PDPType != "" {
+		p.Settings.PDPType = strings.TrimSpace(req.PDPType)
+	}
+	if p.Settings.CID <= 0 && req.CID > 0 {
+		p.Settings.CID = req.CID
+	}
+	if p.Settings.IMEI == "" && req.IMEI != "" {
+		p.Settings.IMEI = strings.TrimSpace(req.IMEI)
+	}
+	if p.Settings.TTL == nil && req.TTL != nil {
+		p.Settings.TTL = req.TTL
+	}
+	if p.Settings.HL == nil && req.HL != nil {
+		p.Settings.HL = req.HL
 	}
 
 	p.Name = strings.TrimSpace(p.Name)

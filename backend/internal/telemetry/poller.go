@@ -983,12 +983,16 @@ func (p *Poller) poll() {
 				}
 			}
 
-			// Determine frontend NetworkType ("LTE", "5G-NSA", "5G-SA")
+			// Determine frontend NetworkType ("LTE", "WCDMA", "GSM", "5G-NSA", "5G-SA")
 			netType := "LTE"
 			if cell.Mode == "NR5G-NSA" || cell.HasNR5GNSA {
 				netType = "5G-NSA"
 			} else if cell.Mode == "NR5G-SA" {
 				netType = "5G-SA"
+			} else if strings.EqualFold(cell.Mode, "WCDMA") {
+				netType = "WCDMA"
+			} else if strings.EqualFold(cell.Mode, "GSM") {
+				netType = "GSM"
 			}
 
 			// Service status
