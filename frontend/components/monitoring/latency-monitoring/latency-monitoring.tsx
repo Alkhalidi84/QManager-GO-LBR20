@@ -83,10 +83,18 @@ const LatencyMonitoringComponent = () => {
           <TileMeta
             parts={[
               t("latencyMonitor.band.average_min", {
-                value: showMs(connectivity.min_latency_ms),
+                value: showMs(
+                  connectivity.min_latency_ms == null
+                    ? null
+                    : Math.round(connectivity.min_latency_ms),
+                ),
               }),
               t("latencyMonitor.band.average_max", {
-                value: showMs(connectivity.max_latency_ms),
+                value: showMs(
+                  connectivity.max_latency_ms == null
+                    ? null
+                    : Math.round(connectivity.max_latency_ms),
+                ),
               }),
             ]}
           />

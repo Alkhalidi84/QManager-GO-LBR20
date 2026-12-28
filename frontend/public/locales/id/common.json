@@ -1162,7 +1162,10 @@
       "sshLocked": "Hubungkan ke Tailscale untuk mengubah ini.",
       "sshDialogTitle": "Aktifkan Tailscale SSH?",
       "sshDialogDescription": "Anggota tailnet akan bisa membuka SSH ke modem ini berdasarkan ACL panel admin Tailscale Anda. Tinjau dulu kebijakan itu, agar hanya orang yang Anda maksud yang bisa menjangkau perangkat ini.",
-      "sshConfirm": "Aktifkan SSH"
+      "sshConfirm": "Aktifkan SSH",
+      "subnetTitle": "Share LAN subnet",
+      "subnetDescription": "Access devices on {{subnet}} remotely through this router. Keeps DNS untouched for tunnel proxies.",
+      "subnetPending": "Approve {{subnet}} in the Tailscale admin console to start routing."
     },
     "device": {
       "title": "Perangkat ini",
@@ -1254,7 +1257,10 @@
       "uninstalled": "Tailscale dihapus",
       "uninstallFailed": "Tidak dapat menghapus Tailscale",
       "copied": "Perintah disalin",
-      "copyFailed": "Tidak dapat menyalin perintah"
+      "copyFailed": "Tidak dapat menyalin perintah",
+      "subnetEnabled": "LAN subnet route enabled",
+      "subnetDisabled": "LAN subnet route disabled",
+      "subnetFailed": "Could not update LAN subnet route"
     }
   },
   "watchdog": {

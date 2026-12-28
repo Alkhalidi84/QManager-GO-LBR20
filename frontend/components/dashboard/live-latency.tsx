@@ -793,7 +793,7 @@ const LiveLatencyComponent = ({ isLoading }: LiveLatencyComponentProps) => {
             "rounded-pill px-1.5 py-0.5 hover:bg-surface-container-high",
           )}
         >
-          <span>Detail Bandwidth & vnStat</span>
+          <span>Detail Bandwidth Monitor</span>
           <span
             aria-hidden="true"
             className="transition-transform group-hover:translate-x-0.5"

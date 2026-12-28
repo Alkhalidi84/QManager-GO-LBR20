@@ -348,6 +348,9 @@ func (p *PingProber) probeTarget() PingSample {
 			if elapsed < 5.0 {
 				if httpMs, ok := probeHTTPLatency(dialTimeout); ok {
 					elapsed = httpMs
+				} else {
+					// Local TPROXY accepted TCP immediately, but upstream HTTP failed.
+					success = false
 				}
 			}
 		} else {
@@ -361,6 +364,8 @@ func (p *PingProber) probeTarget() PingSample {
 					if elapsed < 5.0 {
 						if httpMs, ok := probeHTTPLatency(dialTimeout); ok {
 							elapsed = httpMs
+						} else {
+							success = false
 						}
 					}
 				}

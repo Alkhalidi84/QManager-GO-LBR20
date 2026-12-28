@@ -45,10 +45,10 @@ jobs:
       - name: Package OpenWrt IPK
         run: |
           chmod +x deploy/openwrt/build-ipk.sh
-          ./deploy/openwrt/build-ipk.sh qmanager-armv7 1.3.20-lbr20 arm_cortex-a7_neon-vfpv4
+          ./deploy/openwrt/build-ipk.sh qmanager-armv7 1.3.21-lbr20 arm_cortex-a7_neon-vfpv4
 
       - name: Upload IPK Artifact
         uses: actions/upload-artifact@v7
         with:
           name: qmanager-lbr20-ipk
-          path: qmanager_1.3.20-lbr20_arm_cortex-a7_neon-vfpv4.ipk
+          path: qmanager_1.3.21-lbr20_arm_cortex-a7_neon-vfpv4.ipk

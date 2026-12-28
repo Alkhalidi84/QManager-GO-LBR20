@@ -1165,7 +1165,10 @@
       "sshLocked": "Connect to Tailscale to change this.",
       "sshDialogTitle": "Turn on Tailscale SSH?",
       "sshDialogDescription": "Tailnet members will be able to SSH into this modem based on your Tailscale admin-panel ACLs. Review that policy first, so only the people you intend can reach the device.",
-      "sshConfirm": "Turn on SSH"
+      "sshConfirm": "Turn on SSH",
+      "subnetTitle": "Share LAN subnet",
+      "subnetDescription": "Access devices on {{subnet}} remotely through this router. Keeps DNS untouched for tunnel proxies.",
+      "subnetPending": "Approve {{subnet}} in the Tailscale admin console to start routing."
     },
     "device": {
       "title": "This device",
@@ -1257,7 +1260,10 @@
       "uninstalled": "Tailscale uninstalled",
       "uninstallFailed": "Could not uninstall Tailscale",
       "copied": "Command copied",
-      "copyFailed": "Could not copy the command"
+      "copyFailed": "Could not copy the command",
+      "subnetEnabled": "LAN subnet route enabled",
+      "subnetDisabled": "LAN subnet route disabled",
+      "subnetFailed": "Could not update LAN subnet route"
     }
   },
   "watchdog": {
@@ -1279,13 +1285,13 @@
       "cooldownCaption": "Rechecking in {{seconds}}s",
       "recoveriesLast": "Last: {{tier}}, {{ago}}",
       "recoveriesNone": "None yet",
-      "rebootsCaption": "Safety cap, counted since the watchdog started",
+      "rebootsCaption": "Safety cap per hour",
       "rebootsOff": "The reboot step is off, so the cap cannot fire"
     },
     "phase": {
       "off": {
         "label": "Off",
-        "blurb": "The watchdog is not watching the connection."
+        "blurb": "Not watching the connection."
       },
       "unknown": {
         "label": "Unknown",
@@ -1357,7 +1363,7 @@
       "tier3": {
         "name": "Switch to the backup SIM",
         "effect": "Fails over to the other SIM slot and rides on it.",
-        "consequence": "Without a backup slot the ladder stops here and never reaches the reboot step.",
+        "consequence": "Unavailable on single-SIM Orbi LBR20 hardware.",
         "slotLabel": "Backup SIM slot",
         "slotPlaceholder": "Choose a slot",
         "slot": "Slot {{slot}}",

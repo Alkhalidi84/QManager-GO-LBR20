@@ -214,6 +214,7 @@ const TailscaleComponent = () => {
               isDisconnecting={hook.isDisconnecting}
               isTogglingService={hook.isTogglingService}
               isTogglingSsh={hook.isTogglingSsh}
+              isTogglingSubnet={hook.isTogglingSubnet}
               connect={hook.connect}
               disconnect={hook.disconnect}
               logout={hook.logout}
@@ -221,6 +222,7 @@ const TailscaleComponent = () => {
               stopService={hook.stopService}
               setBootEnabled={hook.setBootEnabled}
               setSshEnabled={hook.setSshEnabled}
+              setSubnetRouterEnabled={hook.setSubnetRouterEnabled}
             />
           ) : (
             <ConnectionCardSkeleton />

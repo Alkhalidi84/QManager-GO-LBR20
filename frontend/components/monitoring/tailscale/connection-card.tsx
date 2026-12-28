@@ -76,6 +76,7 @@ export interface ConnectionCardProps {
   isDisconnecting: boolean;
   isTogglingService: boolean;
   isTogglingSsh: boolean;
+  isTogglingSubnet: boolean;
   connect: () => Promise<boolean>;
   disconnect: () => Promise<boolean>;
   logout: () => Promise<boolean>;
@@ -83,6 +84,7 @@ export interface ConnectionCardProps {
   stopService: () => Promise<boolean>;
   setBootEnabled: (enabled: boolean) => Promise<boolean>;
   setSshEnabled: (enabled: boolean) => Promise<boolean>;
+  setSubnetRouterEnabled: (enabled: boolean) => Promise<boolean>;
 }
 
 /** A setting's tonal tile: rest is a surface container, on is a primary one. */
@@ -141,6 +143,7 @@ export function ConnectionCard({
   isDisconnecting,
   isTogglingService,
   isTogglingSsh,
+  isTogglingSubnet,
   connect,
   disconnect,
   logout,
@@ -148,6 +151,7 @@ export function ConnectionCard({
   stopService,
   setBootEnabled,
   setSshEnabled,
+  setSubnetRouterEnabled,
 }: ConnectionCardProps) {
   const { t } = useTranslation("common");
   const [showSshDialog, setShowSshDialog] = React.useState(false);
@@ -157,6 +161,8 @@ export function ConnectionCard({
   const backendState = status.backend_state ?? "";
   const bootEnabled = status.enabled_on_boot ?? false;
   const sshEnabled = status.ssh_enabled ?? false;
+  const subnetEnabled = status.subnet_router_enabled ?? false;
+  const lanSubnet = status.lan_subnet || "192.168.8.0/24";
   const authUrl = status.auth_url;
 
   // The accept-routes advisory is normal on this device and is not a fault.
@@ -192,6 +198,17 @@ export function ConnectionCard({
     const ok = await setSshEnabled(false);
     toast[ok ? "success" : "error"](
       ok ? t("tailscale.toast.sshDisabled") : t("tailscale.toast.sshDisableFailed"),
+    );
+  };
+
+  const handleSubnet = async (checked: boolean) => {
+    const ok = await setSubnetRouterEnabled(checked);
+    toast[ok ? "success" : "error"](
+      ok
+        ? checked
+          ? t("tailscale.toast.subnetEnabled")
+          : t("tailscale.toast.subnetDisabled")
+        : t("tailscale.toast.subnetFailed"),
     );
   };
 
@@ -464,6 +481,22 @@ export function ConnectionCard({
             ) : undefined
           }
           disabled={isTogglingSsh}
+        />
+
+        <SettingRow
+          id="tailscale-subnet"
+          title={t("tailscale.connection.subnetTitle")}
+          description={t("tailscale.connection.subnetDescription", {
+            subnet: lanSubnet,
+          })}
+          note={
+            subnetEnabled
+              ? t("tailscale.connection.subnetPending", { subnet: lanSubnet })
+              : undefined
+          }
+          checked={subnetEnabled}
+          disabled={sshLocked || isTogglingSubnet}
+          onCheckedChange={handleSubnet}
         />
 
         <div className={RAIL}>{rail}</div>

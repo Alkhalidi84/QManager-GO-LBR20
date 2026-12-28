@@ -19,6 +19,7 @@ import (
 var defaultAlertsConfigPath = "/etc/qmanager/alerts_config.json"
 var defaultRebootHistoryPath = "/etc/qmanager/reboot_history.json"
 var defaultRebootCausePath = "/etc/qmanager/reboot_cause.tmp"
+var defaultLastBootIDPath = "/etc/qmanager/last_boot_id"
 
 // RebootHistoryEntry records a device boot with its inferred or explicit cause.
 type RebootHistoryEntry struct {
@@ -143,6 +144,19 @@ func (h *AlertsHandler) recordCurrentBootLocked() string {
 		if json.Unmarshal(data, &list) == nil {
 			h.reboots = list
 		}
+	}
+	bootID := ""
+	if rawID, err := os.ReadFile("/proc/sys/kernel/random/boot_id"); err == nil {
+		bootID = strings.TrimSpace(string(rawID))
+	}
+	if bootID != "" {
+		if prevRaw, err := os.ReadFile(defaultLastBootIDPath); err == nil {
+			if strings.TrimSpace(string(prevRaw)) == bootID {
+				// Same kernel boot (e.g., qmanager restarted during opkg upgrade).
+				return ""
+			}
+		}
+		_ = platform.AtomicWriteFile(defaultLastBootIDPath, []byte(bootID+"\n"), 0644)
 	}
 	cause := "unplanned"
 	if raw, err := os.ReadFile(defaultRebootCausePath); err == nil {

@@ -157,6 +157,7 @@ function Rung({
 }) {
   const { t } = useTranslation("common");
   const running = rung.state === "running";
+  const isSingleSimLocked = rung.tier === 3;
   const name = t(TIER_NAME_KEY[rung.tier]);
 
   return (
@@ -197,7 +198,7 @@ function Rung({
 
         {/* A rung's own field carries the same label + hint + error a Detection
             field does — the blocked save bar names it, so it must be findable. */}
-        {rung.tier === 3 && rung.enabled ? (
+        {rung.tier === 3 && rung.enabled && !isSingleSimLocked ? (
           <div className={cn(RUNG.FIELD_SLOT, FIELD.ROW)}>
             <label className={FIELD.LABEL} htmlFor={FIELD_ID.backupSim}>
               {t("watchdog.ladder.tier3.slotLabel")}
@@ -298,9 +299,9 @@ function Rung({
         {/* Not the rung's name alone: "Reboot the device, switch, on" reads as a
             control that reboots now, rather than one that arms a policy. */}
         <Switch
-          checked={rung.enabled}
+          checked={isSingleSimLocked ? false : rung.enabled}
           onCheckedChange={onToggle}
-          disabled={masterOff}
+          disabled={masterOff || isSingleSimLocked}
           aria-label={t("watchdog.ladder.tierAria", { name })}
           className={SWITCH_TARGET}
         />

@@ -40,7 +40,7 @@ export const TIERS: readonly TierIndex[] = [1, 2, 3, 4];
  * an AT command: `run_reboot` shells out to `/sbin/reboot`.
  */
 export const TIER_COMMAND: Record<TierIndex, string> = {
-  1: "AT+COPS=2 → AT+COPS=0",
+  1: "AT+CGATT=0 → AT+CGATT=1",
   2: "AT+CFUN=0 → AT+CFUN=1",
   3: "AT+CFUN=0 → AT+QUIMSLOT=N → AT+CFUN=1",
   4: "reboot",

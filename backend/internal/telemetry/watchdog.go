@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,6 +73,9 @@ func NewWatchdog(eng *atengine.Engine, cfgMgr *config.Manager, prober *PingProbe
 		},
 		NetworkRestartFunc: func(ctx context.Context) error {
 			log.Println("[Watchdog] Executing network restart")
+			if _, err := os.Stat("/etc/init.d/network"); err == nil {
+				return exec.CommandContext(ctx, "/etc/init.d/network", "restart").Run()
+			}
 			return exec.CommandContext(ctx, "systemctl", "restart", "network").Run()
 		},
 		SleepFunc: func(d time.Duration) {
@@ -270,11 +275,23 @@ func (w *Watchdog) escalateAndRecoverLocked(cfg config.WatchcatConfig, now time.
 			Timestamp: now.Unix(),
 			Type:      "watchdog_recovery",
 			Message:   "Tier 1: CGATT reset triggered",
-			Severity:  "warn",
+			Severity:  "warning",
 		})
 
 	case 2:
-		// Tier 2: CFUN Soft Radio Restart
+		// Tier 2: CFUN Soft Radio Restart (skip if 4G tower lock is active)
+		if w.engine != nil {
+			if lockResp, err := w.engine.ExecHigh(ctx, `AT+QNWLOCK="common/4g"`); err == nil && isActive4GLock(lockResp) {
+				log.Println("[Watchdog] Tier 2 skipped: active 4G cell lock detected")
+				GetGlobalHistory().RecordEvent(NetworkEventItem{
+					Timestamp: now.Unix(),
+					Type:      "watchdog_recovery",
+					Message:   "Tier 2 skipped: active 4G cell lock preserved",
+					Severity:  "warning",
+				})
+				return
+			}
+		}
 		log.Println("[Watchdog] Escalation Tier 2: Executing CFUN radio restart")
 		if w.engine != nil {
 			_, _ = w.engine.ExecHigh(ctx, "AT+CFUN=0")
@@ -285,7 +302,7 @@ func (w *Watchdog) escalateAndRecoverLocked(cfg config.WatchcatConfig, now time.
 			Timestamp: now.Unix(),
 			Type:      "watchdog_recovery",
 			Message:   "Tier 2: CFUN radio restart triggered",
-			Severity:  "warn",
+			Severity:  "warning",
 		})
 
 	case 3:
@@ -310,7 +327,7 @@ func (w *Watchdog) escalateAndRecoverLocked(cfg config.WatchcatConfig, now time.
 			Timestamp: now.Unix(),
 			Type:      "watchdog_recovery",
 			Message:   fmt.Sprintf("Tier 3: Switched to SIM slot %s", slot),
-			Severity:  "warn",
+			Severity:  "warning",
 		})
 
 	case 4:
@@ -338,8 +355,9 @@ func (w *Watchdog) escalateAndRecoverLocked(cfg config.WatchcatConfig, now time.
 			Timestamp: now.Unix(),
 			Type:      "watchdog_recovery",
 			Message:   "Tier 4: System reboot triggered",
-			Severity:  "critical",
+			Severity:  "error",
 		})
+		_ = os.WriteFile("/etc/qmanager/reboot_cause.tmp", []byte("watchdog\n"), 0644)
 		if w.executor.RebootFunc != nil {
 			_ = w.executor.RebootFunc(ctx)
 		}
@@ -435,4 +453,21 @@ func (w *Watchdog) loop() {
 			w.CheckOnce()
 		}
 	}
+}
+
+// isActive4GLock reports whether AT+QNWLOCK="common/4g" shows one or more locked cells.
+func isActive4GLock(resp string) bool {
+	for _, line := range strings.Split(resp, "\n") {
+		line = strings.TrimSpace(line)
+		idx := strings.Index(line, `+QNWLOCK: "common/4g",`)
+		if idx < 0 {
+			continue
+		}
+		rest := strings.TrimSpace(line[idx+len(`+QNWLOCK: "common/4g",`):])
+		if rest == "" || strings.HasPrefix(rest, "0") {
+			return false
+		}
+		return true
+	}
+	return false
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -48,7 +49,9 @@ type TailscaleStatus struct {
 	Installed     bool              `json:"installed"`
 	DaemonRunning bool              `json:"daemon_running"`
 	EnabledOnBoot bool              `json:"enabled_on_boot"`
-	SSHEnabled    bool              `json:"ssh_enabled"`
+	SSHEnabled          bool              `json:"ssh_enabled"`
+	SubnetRouterEnabled bool              `json:"subnet_router_enabled"`
+	LanSubnet           string            `json:"lan_subnet,omitempty"`
 	Version       string            `json:"version,omitempty"`
 	BackendState  string            `json:"backend_state,omitempty"`
 	AuthURL       string            `json:"auth_url,omitempty"`
@@ -213,17 +216,21 @@ func (h *TailscaleHandler) handleGetStatus(w http.ResponseWriter, r *http.Reques
 	running := isTailscaleRunning()
 	bootEnabled := isTailscaleBootEnabled()
 	sshOn := isSSHEnabled()
+	lanSubnet := detectLanSubnet()
+	subnetOn := isSubnetRouterEnabled()
 
 	if !running {
 		JSON(w, http.StatusOK, TailscaleStatus{
-			Success:       true,
-			Installed:     true,
-			DaemonRunning: false,
-			EnabledOnBoot: bootEnabled,
-			SSHEnabled:    sshOn,
-			BackendState:  "Stopped",
-			Peers:         []TailscalePeer{},
-			Health:        []string{},
+			Success:             true,
+			Installed:           true,
+			DaemonRunning:       false,
+			EnabledOnBoot:       bootEnabled,
+			SSHEnabled:          sshOn,
+			SubnetRouterEnabled: subnetOn,
+			LanSubnet:           lanSubnet,
+			BackendState:        "Stopped",
+			Peers:               []TailscalePeer{},
+			Health:              []string{},
 		})
 		return
 	}
@@ -259,12 +266,14 @@ func (h *TailscaleHandler) handleGetStatus(w http.ResponseWriter, r *http.Reques
 	}
 
 	status := TailscaleStatus{
-		Success:       true,
-		Installed:     true,
-		DaemonRunning: true,
-		EnabledOnBoot: bootEnabled,
-		SSHEnabled:    sshOn,
-		Version:       raw.Version,
+		Success:             true,
+		Installed:           true,
+		DaemonRunning:       true,
+		EnabledOnBoot:       bootEnabled,
+		SSHEnabled:          sshOn,
+		SubnetRouterEnabled: subnetOn,
+		LanSubnet:           lanSubnet,
+		Version:             raw.Version,
 		BackendState:  raw.BackendState,
 		AuthURL:       raw.AuthURL,
 		Peers:         make([]TailscalePeer, 0),
@@ -326,8 +335,9 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		Action    string `json:"action"`
 		AuthKey   string `json:"auth_key,omitempty"`
 		Hostname  string `json:"hostname,omitempty"`
-		EnableSSH bool   `json:"enable_ssh,omitempty"`
-		Enabled   *bool  `json:"enabled,omitempty"`
+		EnableSSH    bool   `json:"enable_ssh,omitempty"`
+		AdvertiseLAN bool   `json:"advertise_lan,omitempty"`
+		Enabled      *bool  `json:"enabled,omitempty"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
@@ -342,7 +352,8 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 			time.Sleep(1 * time.Second)
 		}
 
-		args := []string{"up", "--reset"}
+		// Always keep --accept-dns=false so MagicDNS does not override local DNS proxies (e.g., CoreTunnel 127.0.0.1#6053).
+		args := []string{"up", "--reset", "--accept-dns=false"}
 		if payload.AuthKey != "" {
 			args = append(args, "--authkey="+payload.AuthKey)
 		}
@@ -352,24 +363,39 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		if payload.EnableSSH {
 			args = append(args, "--ssh")
 		}
+		if payload.AdvertiseLAN || isSubnetRouterEnabled() {
+			if cidr := detectLanSubnet(); cidr != "" {
+				args = append(args, "--advertise-routes="+cidr)
+			}
+			ensureTailscaleFirewall(true)
+		} else {
+			ensureTailscaleFirewall(false)
+		}
 
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			defer cancel()
 			_ = exec.CommandContext(ctx, "tailscale", args...).Run()
 		}()
 
-		time.Sleep(1500 * time.Millisecond)
-
-		out, err := h.statusExec()
 		authURL := ""
 		alreadyAuth := false
-		if err == nil {
-			var raw TailscaleRawStatus
-			if json.Unmarshal(out, &raw) == nil {
-				authURL = raw.AuthURL
-				if raw.BackendState == "Running" {
-					alreadyAuth = true
+		if !isRunningUnderGoTest() {
+			deadline := time.Now().Add(6 * time.Second)
+			for {
+				time.Sleep(500 * time.Millisecond)
+				out, err := h.statusExec()
+				if err == nil {
+					var raw TailscaleRawStatus
+					if json.Unmarshal(out, &raw) == nil {
+						authURL = raw.AuthURL
+						if raw.BackendState == "Running" {
+							alreadyAuth = true
+						}
+					}
+				}
+				if authURL != "" || alreadyAuth || time.Now().After(deadline) {
+					break
 				}
 			}
 		}
@@ -443,6 +469,25 @@ func (h *TailscaleHandler) handlePostAction(w http.ResponseWriter, r *http.Reque
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
 			"message": "SSH setting updated",
+		})
+
+	case "set_subnet_router":
+		enable := true
+		if payload.Enabled != nil {
+			enable = *payload.Enabled
+		}
+		cidr := detectLanSubnet()
+		if enable && cidr != "" {
+			_ = exec.Command("tailscale", "set", "--advertise-routes="+cidr).Run()
+			ensureTailscaleFirewall(true)
+		} else {
+			_ = exec.Command("tailscale", "set", "--advertise-routes=").Run()
+			ensureTailscaleFirewall(false)
+		}
+		JSON(w, http.StatusOK, map[string]interface{}{
+			"success": true,
+			"lan_subnet": cidr,
+			"message": "LAN subnet router setting updated",
 		})
 
 	case "install":
@@ -578,4 +623,82 @@ func (h *TailscaleHandler) performInstallation() {
 	_ = exec.Command("sync").Run()
 
 	writeInstallProgress("complete", "Installation successful", "Tailscale installed via opkg and service is running")
+}
+
+// detectLanSubnet returns the primary br-lan IPv4 CIDR (e.g. 192.168.8.0/24).
+func detectLanSubnet() string {
+	out, err := exec.Command("ip", "-4", "-o", "addr", "show", "dev", "br-lan").Output()
+	if err == nil {
+		for _, field := range strings.Fields(string(out)) {
+			if strings.Contains(field, "/") {
+				if _, ipNet, parseErr := net.ParseCIDR(field); parseErr == nil && ipNet != nil {
+					return ipNet.String()
+				}
+			}
+		}
+	}
+	return "192.168.8.0/24"
+}
+
+// isSubnetRouterEnabled reports whether Tailscale currently advertises any subnet routes.
+func isSubnetRouterEnabled() bool {
+	out, err := exec.Command("tailscale", "debug", "prefs").Output()
+	if err != nil {
+		return false
+	}
+	var prefs struct {
+		AdvertiseRoutes []string `json:"AdvertiseRoutes"`
+	}
+	if err := json.Unmarshal(out, &prefs); err != nil {
+		return false
+	}
+	for _, r := range prefs.AdvertiseRoutes {
+		if strings.TrimSpace(r) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// ensureTailscaleFirewall configures OpenWrt UCI firewall rules for tailscale0
+// so tailnet peers can always reach the router itself and, when enabled, LAN devices.
+func ensureTailscaleFirewall(forwardLan bool) {
+	if isRunningUnderGoTest() {
+		return
+	}
+	if _, err := exec.LookPath("uci"); err != nil {
+		return
+	}
+	cmds := [][]string{
+		{"uci", "set", "firewall.tailscale=zone"},
+		{"uci", "set", "firewall.tailscale.name=tailscale"},
+		{"uci", "set", "firewall.tailscale.device=tailscale0"},
+		{"uci", "set", "firewall.tailscale.input=ACCEPT"},
+		{"uci", "set", "firewall.tailscale.output=ACCEPT"},
+		{"uci", "set", "firewall.tailscale.forward=ACCEPT"},
+		{"uci", "set", "firewall.tailscale.masq=1"},
+		{"uci", "set", "firewall.tailscale.mtu_fix=1"},
+	}
+	if forwardLan {
+		cmds = append(cmds,
+			[]string{"uci", "set", "firewall.tailscale_to_lan=forwarding"},
+			[]string{"uci", "set", "firewall.tailscale_to_lan.src=tailscale"},
+			[]string{"uci", "set", "firewall.tailscale_to_lan.dest=lan"},
+			[]string{"uci", "set", "firewall.lan_to_tailscale=forwarding"},
+			[]string{"uci", "set", "firewall.lan_to_tailscale.src=lan"},
+			[]string{"uci", "set", "firewall.lan_to_tailscale.dest=tailscale"},
+		)
+	} else {
+		cmds = append(cmds,
+			[]string{"uci", "-q", "delete", "firewall.tailscale_to_lan"},
+			[]string{"uci", "-q", "delete", "firewall.lan_to_tailscale"},
+		)
+	}
+	cmds = append(cmds, []string{"uci", "commit", "firewall"})
+	for _, c := range cmds {
+		_ = exec.Command(c[0], c[1:]...).Run()
+	}
+	if _, err := os.Stat("/etc/init.d/firewall"); err == nil {
+		_ = exec.Command("/etc/init.d/firewall", "reload").Run()
+	}
 }

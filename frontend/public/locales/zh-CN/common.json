@@ -1162,7 +1162,10 @@
       "sshLocked": "连接 Tailscale 后才能更改此设置。",
       "sshDialogTitle": "开启 Tailscale SSH？",
       "sshDialogDescription": "tailnet 成员将能够根据你的 Tailscale 管理后台 ACL 通过 SSH 连接此调制解调器。请先检查该策略，确保只有你允许的人能访问此设备。",
-      "sshConfirm": "开启 SSH"
+      "sshConfirm": "开启 SSH",
+      "subnetTitle": "Share LAN subnet",
+      "subnetDescription": "Access devices on {{subnet}} remotely through this router. Keeps DNS untouched for tunnel proxies.",
+      "subnetPending": "Approve {{subnet}} in the Tailscale admin console to start routing."
     },
     "device": {
       "title": "此设备",
@@ -1254,7 +1257,10 @@
       "uninstalled": "Tailscale 已卸载",
       "uninstallFailed": "无法卸载 Tailscale",
       "copied": "命令已复制",
-      "copyFailed": "无法复制命令"
+      "copyFailed": "无法复制命令",
+      "subnetEnabled": "LAN subnet route enabled",
+      "subnetDisabled": "LAN subnet route disabled",
+      "subnetFailed": "Could not update LAN subnet route"
     }
   },
   "watchdog": {

@@ -266,14 +266,14 @@ export default function BandwidthPage() {
         <div className={PAGE_HEAD.ROOT}>
           <div className={PAGE_HEAD.TITLES}>
             <div className="flex items-center gap-2.5">
-              <h1 className={PAGE_HEAD.TITLE}>Bandwidth Monitoring & vnStat</h1>
+              <h1 className={PAGE_HEAD.TITLE}>Bandwidth Monitor</h1>
               <Badge variant="success" className="gap-1 font-mono text-[0.6875rem]">
                 <ActivityIcon className="size-3 animate-pulse" />
                 <span>Live 1 Hz</span>
               </Badge>
             </div>
             <p className={PAGE_HEAD.DESC}>
-              Real-time traffic throughput and rolling vnStat usage metrics across
+              Real-time traffic throughput and rolling usage metrics persisted across
               modem interfaces.
             </p>
           </div>
