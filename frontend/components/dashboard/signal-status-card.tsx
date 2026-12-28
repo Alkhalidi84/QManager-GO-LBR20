@@ -122,6 +122,7 @@ interface SignalStatusCardProps {
     sectorId?: number | null;
     cellId?: number | null;
     tac?: number | null;
+    is3g?: boolean;
   };
   channelBw?: {
     bandwidthMhz?: number | null;
@@ -726,15 +727,15 @@ export function SignalStatusCard({
               </div>
               <div className="truncate font-mono text-[15px] font-bold tabular-nums text-foreground">
                 {cellIdentity?.enodebId != null
-                  ? `eNB ${cellIdentity.enodebId}`
+                  ? `${cellIdentity.is3g ? "RNC" : "eNB"} ${cellIdentity.enodebId}`
                   : cellIdentity?.cellId != null
                     ? `CID ${cellIdentity.cellId}`
                     : "—"}
               </div>
               <div className="truncate font-mono text-[11px] text-on-surface-variant">
                 {[
-                  cellIdentity?.tac != null ? `TAC ${cellIdentity.tac}` : null,
-                  cellIdentity?.sectorId != null ? `Sec ${cellIdentity.sectorId}` : null,
+                  cellIdentity?.tac != null ? `${cellIdentity.is3g ? "LAC" : "TAC"} ${cellIdentity.tac}` : null,
+                  cellIdentity?.sectorId != null ? `${cellIdentity.is3g ? "CID" : "Sec"} ${cellIdentity.sectorId}` : null,
                 ]
                   .filter(Boolean)
                   .join(" · ") || "Serving Tower"}

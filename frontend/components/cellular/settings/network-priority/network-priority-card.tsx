@@ -151,6 +151,10 @@ function servingIds(type: NetworkType): ReadonlySet<string> {
   switch (type) {
     case "LTE":
       return new Set(["LTE"]);
+    case "WCDMA":
+      return new Set(["WCDMA"]);
+    case "GSM":
+      return new Set(["GSM"]);
     case "5G-SA":
       return new Set(["NR5G"]);
     case "5G-NSA":

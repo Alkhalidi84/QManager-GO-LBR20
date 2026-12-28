@@ -457,17 +457,18 @@ export function CellularInformationCard({
   // Which RAT owns the identity fields. SA reads the NR block and the node is a
   // gNodeB; NSA and LTE read the LTE block and the node is an eNodeB.
   const isSA = network?.type === "5G-SA";
+  const is3G = network?.type === "WCDMA" || network?.type === "GSM";
   const cellId = isSA ? nr?.cell_id : lte?.cell_id;
   const tac = isSA ? nr?.tac : lte?.tac;
-  // NEVER computed here. The backend pre-splits both, and the arithmetic
-  // differs by RAT: LTE's 28-bit ECI splits /256 and %256, NR's 36-bit NCI
-  // splits /16384 and %16384. Deriving them in the UI would silently produce
-  // LTE-shaped numbers for an SA cell.
   const enodebId = isSA ? nr?.enodeb_id : lte?.enodeb_id;
   const sectorId = isSA ? nr?.sector_id : lte?.sector_id;
   const nodeLabel = isSA
     ? t("radio_info.rows.gnodeb")
-    : t("radio_info.rows.enodeb");
+    : is3G
+      ? "RNC ID"
+      : t("radio_info.rows.enodeb");
+  const sectorLabel = is3G ? "Local CID" : t("radio_info.rows.sector");
+  const tacLabel = is3G ? "Location area code (LAC)" : t("radio_info.rows.tac");
 
   const unknown = t("radio_info.value.unknown");
   const notAssigned = t("radio_info.value.not_assigned");
@@ -583,13 +584,13 @@ export function CellularInformationCard({
                 </div>
                 <div className={ROW_SHAPE_COMPACT}>
                   <span className={cn(ROW_LABEL, "shrink-0")}>
-                    {t("radio_info.rows.sector")}
+                    {sectorLabel}
                   </span>
                   <Value value={sectorId} fallback={unknown} mono />
                 </div>
               </motion.div>
 
-              <Row label={t("radio_info.rows.tac")}>
+              <Row label={tacLabel}>
                 <Value value={tac} fallback={unknown} mono />
                 {tac != null ? (
                   <span className="rounded-pill bg-surface-container-high px-2.5 py-[0.1875rem] font-mono text-xs font-semibold text-on-surface-variant">

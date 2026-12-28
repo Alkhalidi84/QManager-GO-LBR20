@@ -148,6 +148,7 @@ const HomeComponent = () => {
                   sectorId: data?.lte?.sector_id,
                   cellId: data?.lte?.cell_id,
                   tac: data?.lte?.tac,
+                  is3g: data?.network?.type === "WCDMA" || data?.network?.type === "GSM",
                 }}
                 channelBw={{
                   bandwidthMhz: primaryLteBwMhz,

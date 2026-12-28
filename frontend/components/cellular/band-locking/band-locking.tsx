@@ -225,7 +225,26 @@ const BandLockingComponent = () => {
    */
   const hasCurrentReading = currentBands !== null;
 
-  const carrierComponents = data?.network.carrier_components ?? [];
+  const rawCarriers = data?.network.carrier_components ?? [];
+  const carrierComponents =
+    rawCarriers.length > 0
+      ? rawCarriers
+      : (data?.network.type === "WCDMA" || data?.network.type === "GSM") && data?.lte?.band
+        ? [
+            {
+              type: "PCC" as const,
+              technology: "LTE" as const,
+              band: data.lte.band,
+              earfcn: data.lte.earfcn ?? null,
+              bandwidth_mhz: data.network.type === "WCDMA" ? 5 : 0,
+              pci: data.lte.pci ?? null,
+              rsrp: data.lte.rsrp ?? null,
+              rsrq: data.lte.rsrq ?? null,
+              rssi: data.lte.rssi ?? null,
+              sinr: null,
+            },
+          ]
+        : [];
   const isPageLoading = statusLoading || bandsLoading || scenariosLoading;
 
   // --- Error scoping ----------------------------------------------------------

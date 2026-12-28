@@ -874,6 +874,9 @@ func (p *Poller) poll() {
 			if strings.HasPrefix(cell.Mode, "NR5G") {
 				nodeb64 = cid64 >> 14     // 5G gNodeB
 				sector64 = cid64 & 0x3FFF // 5G Sector
+			} else if cell.Mode == "WCDMA" {
+				nodeb64 = cid64 >> 16     // 3G UMTS RNC ID
+				sector64 = cid64 & 0xFFFF // 3G UMTS Short CID
 			} else {
 				nodeb64 = cid64 >> 8      // LTE eNodeB
 				sector64 = cid64 & 0xFF   // LTE Sector
