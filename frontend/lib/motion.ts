@@ -113,15 +113,15 @@ export const EASE_STANDARD_CSS = "cubic-bezier(0.2, 0, 0, 1)";
  */
 export const DUR = {
   /** Label swaps, live value ticks, hover tints, focus rings. */
-  quick: 0.36,
+  quick: 0.12,
   /** Most state changes: card entrance, meter fill, nav, page entrance. */
-  standard: 0.6,
+  standard: 0.18,
   /** Container size and shape, aggregation re-proportion, alert arrival. */
-  emphasized: 0.8,
+  emphasized: 0.24,
 } as const;
 
 /** The card-cascade step. Mirrors `--stagger-step` (120ms). */
-export const STAGGER_STEP = 0.12;
+export const STAGGER_STEP = 0.02;
 
 // -----------------------------------------------------------------------------
 // Composed gestures
@@ -194,7 +194,7 @@ export const TICK = {
  * isolation — legibility spacing, not a product value, and at that step a
  * five-value cascade would outlive its own poll.
  */
-export const TICK_STAGGER_STEP = 0.2;
+export const TICK_STAGGER_STEP = 0.06;
 
 /**
  * Meter fill on FIRST PAINT (Motion Guide recipe 07).
@@ -219,7 +219,7 @@ export const transitionMeterFill: Transition = {
  * The eye also groups rows inside a shared border as one object, so they should
  * arrive nearly together.
  */
-export const STAGGER_STEP_ROWS = 0.08;
+export const STAGGER_STEP_ROWS = 0.02;
 
 /**
  * How many rows deep a list cascade still staggers before every later row
@@ -232,7 +232,7 @@ export const STAGGER_STEP_ROWS = 0.08;
  * cascade more than about eight items" without contradicting it — the guide's
  * eight is about how many should *feel* staggered, this is the hard stop.
  */
-export const ROW_CASCADE_MAX_INDEX = 10;
+export const ROW_CASCADE_MAX_INDEX = 6;
 
 /**
  * The entrance delay for the Nth row of a list, in seconds.

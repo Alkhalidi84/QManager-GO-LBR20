@@ -310,13 +310,6 @@ export function HardwareConsole({
                   <stop offset="35%" stopColor="#22D3EE" stopOpacity="0.72" />
                   <stop offset="100%" stopColor="#06B6D4" stopOpacity="0" />
                 </radialGradient>
-                <filter id="qm-comet-bloom" x="-80%" y="-140%" width="260%" height="380%">
-                  <feGaussianBlur stdDeviation="3.4" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
               </defs>
 
               {/* High-contrast bidirectional photon comets along optical bridge */}
@@ -338,12 +331,11 @@ export function HardwareConsole({
                     strokeOpacity={rxActive ? 0.34 : 0.2}
                   />
 
-                  {/* 3 staggered TX photon comets (Orbi -> EG18-EA, violet-white) */}
-                  {[0, 0.58, 1.16].map((delay, idx) => (
+                  {/* Lightweight TX photon comet (Orbi -> EG18-EA, violet-white) */}
+                  {[0].map((delay, idx) => (
                     <g
                       key={`tx-comet-${idx}`}
-                      filter="url(#qm-comet-bloom)"
-                      opacity={txActive ? 1 : 0.78}
+                      opacity={txActive ? 0.95 : 0.7}
                     >
                       <rect
                         x="-36"
@@ -367,12 +359,11 @@ export function HardwareConsole({
                     </g>
                   ))}
 
-                  {/* 3 staggered RX photon comets (EG18-EA -> Orbi, cyan-white) */}
-                  {[0.25, 0.8, 1.35].map((delay, idx) => (
+                  {/* Lightweight RX photon comet (EG18-EA -> Orbi, cyan-white) */}
+                  {[0.35].map((delay, idx) => (
                     <g
                       key={`rx-comet-${idx}`}
-                      filter="url(#qm-comet-bloom)"
-                      opacity={rxActive ? 1 : 0.78}
+                      opacity={rxActive ? 0.95 : 0.7}
                     >
                       <rect
                         x="-38"
@@ -442,47 +433,68 @@ export function HardwareConsole({
                 ◂ RX
               </text>
 
-              {/* Left SMA pointer: (246, 456) -> left label */}
+              {/* Left SMA1 pointer: (248, 438) -> left label */}
               <polyline
-                points="246,456 178,456 154,474"
+                points="248,438 178,438 154,454"
                 fill="none"
                 stroke="#94A3B8"
                 strokeWidth="1.2"
                 strokeOpacity="0.7"
               />
-              <circle cx="246" cy="456" r="3" fill="#FBBF24" />
+              <circle cx="248" cy="438" r="3" fill="#FBBF24" />
               <text
                 x="146"
-                y="479"
+                y="459"
                 textAnchor="end"
                 fill="#CBD5E1"
                 fontSize="13.5"
                 fontFamily="ui-monospace, monospace"
                 fontWeight="600"
               >
-                SMA
+                SMA1
               </text>
 
-              {/* WAN / LAN dual pointer: (280, 444) & (316, 434) -> lower-left label */}
+              {/* SYNC button pointer: (276, 430) -> lower-left label */}
               <polyline
-                points="280,444 280,504 226,522"
+                points="276,430 276,482 222,494"
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeOpacity="0.7"
+              />
+              <circle cx="276" cy="430" r="2.8" fill="#E2E8F0" />
+              <text
+                x="214"
+                y="499"
+                textAnchor="end"
+                fill="#CBD5E1"
+                fontSize="13.5"
+                fontFamily="ui-monospace, monospace"
+                fontWeight="600"
+              >
+                SYNC
+              </text>
+
+              {/* WAN / LAN dual pointer: (311, 420) & (345, 410) -> lower-left label */}
+              <polyline
+                points="311,420 311,508 268,526"
                 fill="none"
                 stroke="#94A3B8"
                 strokeWidth="1.2"
                 strokeOpacity="0.7"
               />
               <polyline
-                points="316,434 316,494 280,504"
+                points="345,410 345,498 311,508"
                 fill="none"
                 stroke="#94A3B8"
                 strokeWidth="1.2"
                 strokeOpacity="0.65"
               />
-              <circle cx="280" cy="444" r="2.8" fill="#FACC15" />
-              <circle cx="316" cy="434" r="2.8" fill="#60A5FA" />
+              <circle cx="311" cy="420" r="2.8" fill="#FACC15" />
+              <circle cx="345" cy="410" r="2.8" fill="#60A5FA" />
               <text
-                x="218"
-                y="527"
+                x="260"
+                y="531"
                 textAnchor="end"
                 fill="#CBD5E1"
                 fontSize="13.5"
@@ -492,38 +504,38 @@ export function HardwareConsole({
                 WAN / LAN
               </text>
 
-              {/* Right SMA pointer: (408, 412) -> right micro label */}
+              {/* Right SMA2 pointer: (410, 394) -> right micro label */}
               <polyline
-                points="408,412 456,412 472,400"
+                points="410,394 456,394 472,382"
                 fill="none"
                 stroke="#94A3B8"
                 strokeWidth="1.2"
                 strokeOpacity="0.7"
               />
-              <circle cx="408" cy="412" r="3" fill="#FBBF24" />
+              <circle cx="410" cy="394" r="3" fill="#FBBF24" />
               <text
                 x="478"
-                y="404"
+                y="387"
                 textAnchor="start"
                 fill="#CBD5E1"
                 fontSize="13.5"
                 fontFamily="ui-monospace, monospace"
                 fontWeight="600"
               >
-                SMA
+                SMA2
               </text>
 
-              {/* Vertical Nano-SIM dynamic pointer: (354, 422) -> emerald carrier pill */}
+              {/* Vertical Nano-SIM dynamic pointer: (377, 405) -> emerald carrier pill */}
               <polyline
-                points="354,422 354,492 414,514 434,514"
+                points="377,405 377,492 418,514 434,514"
                 fill="none"
                 stroke={simActive ? "#34D399" : "#F87171"}
                 strokeWidth="1.5"
                 strokeOpacity="0.88"
               />
               <circle
-                cx="354"
-                cy="422"
+                cx="377"
+                cy="405"
                 r="3.5"
                 fill={simActive ? "#22C55E" : "#EF4444"}
               />

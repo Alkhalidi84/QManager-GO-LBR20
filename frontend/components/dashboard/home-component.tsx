@@ -1,9 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { staggerContainer, staggerItem } from "@/lib/motion";
 import { Banner } from "@/components/ui/banner";
 import { useModemStatus } from "@/hooks/use-modem-status";
 import { useAboutDevice } from "@/hooks/use-about-device";
@@ -38,14 +36,21 @@ const LiveLatencyComponent = dynamic(
 
 const DEFAULT_POLL_MS = 2000;
 const POLL_BUFFER_MS = 250;
+const BELOW_FOLD_DEFER_MS = 250;
 
 const HomeComponent = () => {
   const { t } = useTranslation("dashboard");
   const [pollInterval, setPollInterval] = React.useState<number>(DEFAULT_POLL_MS);
+  const [belowFoldReady, setBelowFoldReady] = React.useState<boolean>(false);
   const { data, isLoading, isStale, receivedAtMs, error } = useModemStatus({
     pollInterval,
   });
   const { data: aboutDevice } = useAboutDevice();
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setBelowFoldReady(true), BELOW_FOLD_DEFER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const daemonIntervalSec = data?.connectivity?.history_interval_sec;
   React.useEffect(() => {
@@ -68,11 +73,8 @@ const HomeComponent = () => {
         : null;
 
   return (
-    <motion.div
+    <div
       className={PAGE_GRID}
-      variants={staggerContainer}
-      initial="hidden"
-      animate="visible"
       aria-live="polite"
       aria-atomic="false"
     >
@@ -85,7 +87,7 @@ const HomeComponent = () => {
       )}
 
       {/* Row 1: Compact Glowing Cyber-Obsidian Header Banner */}
-      <motion.div className={BAND.FULL} variants={staggerItem}>
+      <div className={BAND.FULL}>
         <DashboardPageHeader
           uptimeSec={data?.device?.uptime_seconds}
           latencyMs={data?.connectivity?.latency_ms ?? null}
@@ -100,29 +102,29 @@ const HomeComponent = () => {
             />
           }
         />
-      </motion.div>
+      </div>
 
       {/* Row 2: 5-Card Compact KPI Strip (ImmortalWrt-style instant overview) */}
-      <motion.div className={BAND.FULL} variants={staggerItem}>
+      <div className={BAND.FULL}>
         <DashboardKpiStrip
           data={data ?? null}
           lanGateway={aboutDevice?.network.lan_gateway}
           publicIp={aboutDevice?.network.public_ipv4}
           isLoading={isLoading}
         />
-      </motion.div>
+      </div>
 
       {/* Row 3: 3D Obsidian Carbon Hardware Console (Orbi LBR20 + Quectel EG18-EA) */}
-      <motion.div className={BAND.FULL} variants={staggerItem}>
+      <div className={BAND.FULL}>
         <HardwareConsole
           data={data ?? null}
           lanGateway={aboutDevice?.network.lan_gateway}
           isLoading={isLoading}
         />
-      </motion.div>
+      </div>
 
       {/* Row 4: Full-Width Zero-Gap Carrier Aggregation */}
-      <motion.div className={BAND.FULL} variants={staggerItem}>
+      <div className={BAND.FULL}>
         <CarrierAggregationComponent
           carriers={carrierComponents}
           networkType={networkType}
@@ -130,13 +132,13 @@ const HomeComponent = () => {
           isStale={isStale}
           receivedAtMs={receivedAtMs}
         />
-      </motion.div>
+      </div>
 
       {/* Row 5: Equal-Height Signal Status + Compact Device Information */}
-      <motion.div className={BAND.PAIR} variants={staggerContainer}>
-        <motion.div variants={staggerContainer} className="grid grid-cols-1 gap-4">
+      <div className={BAND.PAIR}>
+        <div className="grid grid-cols-1 gap-4">
           {networkType !== "5G-SA" && (
-            <motion.div variants={staggerItem} className={BAND.STRETCH}>
+            <div className={BAND.STRETCH}>
               <SignalStatusCard
                 family="lte"
                 isLoading={isLoading}
@@ -154,20 +156,20 @@ const HomeComponent = () => {
                 }}
                 {...buildSignalRows("lte", data?.lte ?? null, t)}
               />
-            </motion.div>
+            </div>
           )}
           {networkType !== "LTE" && (
-            <motion.div variants={staggerItem} className={BAND.STRETCH}>
+            <div className={BAND.STRETCH}>
               <SignalStatusCard
                 family="nr"
                 isLoading={isLoading}
                 {...buildSignalRows("nr", data?.nr ?? null, t)}
               />
-            </motion.div>
+            </div>
           )}
-        </motion.div>
+        </div>
 
-        <motion.div variants={staggerItem} className={BAND.STRETCH}>
+        <div className={BAND.STRETCH}>
           <DeviceStatus
             data={data?.device ?? null}
             isLoading={isLoading}
@@ -176,39 +178,47 @@ const HomeComponent = () => {
             publicIp={aboutDevice?.network.public_ipv4}
             acceleration={aboutDevice?.acceleration}
           />
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
-      {/* Row 6: Balanced 2-Column Device Metrics + Live Latency (Zero Dead Space) */}
-      <motion.div className={BAND.PAIR} variants={staggerContainer}>
-        <motion.div variants={staggerItem} className={BAND.STRETCH}>
-          <DeviceMetricsComponent
-            deviceData={data?.device ?? null}
-            lteData={data?.lte ?? null}
-            nrData={data?.nr ?? null}
-            connectivity={data?.connectivity ?? null}
-            isLoading={isLoading}
-            modemReachable={data?.modem_reachable ?? false}
-          />
-        </motion.div>
-        <motion.div variants={staggerItem} className={BAND.STRETCH}>
-          <LiveLatencyComponent
-            connectivity={data?.connectivity ?? null}
-            isLoading={isLoading}
-          />
-        </motion.div>
-      </motion.div>
+      {/* Row 6: Balanced 2-Column Device Metrics + Live Latency (Deferred 250ms for instant first paint) */}
+      <div className={BAND.PAIR}>
+        <div className={BAND.STRETCH}>
+          {belowFoldReady ? (
+            <DeviceMetricsComponent
+              deviceData={data?.device ?? null}
+              lteData={data?.lte ?? null}
+              nrData={data?.nr ?? null}
+              connectivity={data?.connectivity ?? null}
+              isLoading={isLoading}
+              modemReachable={data?.modem_reachable ?? false}
+            />
+          ) : (
+            <LiveLatencySkeleton />
+          )}
+        </div>
+        <div className={BAND.STRETCH}>
+          {belowFoldReady ? (
+            <LiveLatencyComponent
+              connectivity={data?.connectivity ?? null}
+              isLoading={isLoading}
+            />
+          ) : (
+            <LiveLatencySkeleton />
+          )}
+        </div>
+      </div>
 
       {/* Row 7: Full-Width Signal Quality Monitor */}
-      <motion.div className={BAND.FULL} variants={staggerItem}>
-        <SignalHistoryComponent />
-      </motion.div>
+      <div className={BAND.FULL}>
+        {belowFoldReady ? <SignalHistoryComponent /> : <SignalHistorySkeleton />}
+      </div>
 
       {/* Row 8: Compact Recent Activities Footer Strip */}
-      <motion.div className={BAND.FULL} variants={staggerItem}>
-        <RecentActivitiesComponent modemStatus={data} />
-      </motion.div>
-    </motion.div>
+      <div className={BAND.FULL}>
+        {belowFoldReady ? <RecentActivitiesComponent modemStatus={data} /> : null}
+      </div>
+    </div>
   );
 };
 

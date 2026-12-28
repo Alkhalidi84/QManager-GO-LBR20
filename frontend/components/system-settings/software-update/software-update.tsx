@@ -51,7 +51,7 @@ interface UpdateMeta {
 
 export function SoftwareUpdate(): React.JSX.Element {
   const [meta, setMeta] = React.useState<UpdateMeta>({
-    current_version: "1.4.1",
+    current_version: "1.4.3",
     latest_version: null,
     update_available: false,
   });
@@ -70,7 +70,7 @@ export function SoftwareUpdate(): React.JSX.Element {
       .then((json) => {
         if (!active || !json?.success) return;
         setMeta({
-          current_version: String(json.current_version || "1.4.1"),
+          current_version: String(json.current_version || "1.4.3"),
           latest_version: json.latest_version ? String(json.latest_version) : null,
           update_available: Boolean(json.update_available),
         });

@@ -84,3 +84,20 @@ export function persistLanguage(code: LanguageCode): void {
   if (typeof localStorage === "undefined") return;
   localStorage.setItem(LANG_STORAGE_KEY, code);
 }
+
+export function createI18nSync(): I18nInstance {
+  const { initial } = resolveInitialLanguage();
+  const instance = i18n.createInstance();
+  instance.use(initReactI18next).init({
+    resources,
+    lng: initial,
+    fallbackLng: DEFAULT_LANGUAGE,
+    defaultNS: DEFAULT_NAMESPACE,
+    ns: [...ALL_NAMESPACES],
+    interpolation: { escapeValue: false },
+    returnNull: false,
+    initImmediate: false,
+    react: { useSuspense: false },
+  });
+  return instance;
+}

@@ -1,8 +1,6 @@
 "use client";
 
 import React from "react";
-import { usePathname } from "next/navigation";
-import { motion } from "motion/react";
 
 import {
   SidebarInset,
@@ -25,11 +23,9 @@ import { useBreadcrumbs } from "@/hooks/use-breadcrumbs";
 import { SimSwapBanner } from "@/components/monitoring/watchdog/sim-swap-banner";
 import { isLoggedIn } from "@/hooks/use-auth";
 import { useAutoLogout } from "@/hooks/use-auto-logout";
-import { DUR, EASE_STANDARD } from "@/lib/motion";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const breadcrumbs = useBreadcrumbs();
-  const pathname = usePathname();
   useAutoLogout();
 
   // Sync cookie check — no API call, no loading state.
@@ -87,19 +83,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <SimSwapBanner />
-        <motion.div
-          id="main-content"
-          key={pathname}
-          className="px-2 lg:px-6 py-4"
-          // Motion Study spec 1: route content rises 10px and fades, on the
-          // Material standard curve. Enter only, no exit — the outgoing page is
-          // already gone, and animating it out would delay the incoming one.
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: DUR.standard, ease: EASE_STANDARD }}
-        >
+        <div id="main-content" className="px-2 lg:px-6 py-4">
           {children}
-        </motion.div>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
