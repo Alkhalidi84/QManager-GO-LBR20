@@ -358,6 +358,11 @@ func (p *PingProber) probeTarget() PingSample {
 					elapsed = float64(time.Since(start443).Microseconds()) / 1000.0
 					success = true
 					_ = conn443.Close()
+					if elapsed < 5.0 {
+						if httpMs, ok := probeHTTPLatency(dialTimeout); ok {
+							elapsed = httpMs
+						}
+					}
 				}
 			}
 			if !success {
@@ -436,8 +441,8 @@ func parsePingOutput(out string) (float64, bool) {
 // probeHTTPLatency measures end-to-end RTT through local transparent proxies (TPROXY)
 // using a lightweight HTTP HEAD request without TLS handshake overhead.
 func probeHTTPLatency(timeout time.Duration) (float64, bool) {
-	if timeout < 1500*time.Millisecond {
-		timeout = 1500 * time.Millisecond
+	if timeout < 2500*time.Millisecond {
+		timeout = 2500 * time.Millisecond
 	}
 	client := &http.Client{
 		Timeout: timeout,
@@ -451,7 +456,7 @@ func probeHTTPLatency(timeout time.Duration) (float64, bool) {
 			return http.ErrUseLastResponse
 		},
 	}
-	for _, probeURL := range []string{"http://cp.cloudflare.com/generate_204", "http://1.1.1.1/cdn-cgi/trace"} {
+	for _, probeURL := range []string{"http://1.1.1.1/cdn-cgi/trace", "http://cp.cloudflare.com/generate_204", "http://connectivitycheck.gstatic.com/generate_204"} {
 		req, err := http.NewRequest(http.MethodHead, probeURL, nil)
 		if err != nil {
 			continue

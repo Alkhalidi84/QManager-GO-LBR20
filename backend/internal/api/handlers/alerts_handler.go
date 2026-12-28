@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,9 +13,18 @@ import (
 
 	"qmanager/internal/atengine"
 	"qmanager/internal/platform"
+	"qmanager/internal/telegram"
 )
 
 var defaultAlertsConfigPath = "/etc/qmanager/alerts_config.json"
+var defaultRebootHistoryPath = "/etc/qmanager/reboot_history.json"
+var defaultRebootCausePath = "/etc/qmanager/reboot_cause.tmp"
+
+// RebootHistoryEntry records a device boot with its inferred or explicit cause.
+type RebootHistoryEntry struct {
+	Epoch int64  `json:"epoch"`
+	Cause string `json:"cause"`
+}
 
 // AlertsConfig represents the persisted alerts configuration.
 type AlertsConfig struct {
@@ -28,14 +36,18 @@ type AlertsConfig struct {
 
 // AlertsHandler handles GET/POST /cgi-bin/quecmanager/monitoring/alerts.sh
 type AlertsHandler struct {
-	mu         sync.Mutex
-	engine     *atengine.Engine
-	sms        map[string]interface{}
-	email      map[string]interface{}
-	discord    map[string]interface{}
-	routing    map[string]interface{}
-	logs       []map[string]interface{}
-	configPath string
+	mu            sync.Mutex
+	engine        *atengine.Engine
+	deps          telegram.BotDeps
+	bot           *telegram.Bot
+	watcherActive bool
+	sms           map[string]interface{}
+	email         map[string]interface{}
+	discord       map[string]interface{}
+	routing       map[string]interface{}
+	logs          []map[string]interface{}
+	reboots       []RebootHistoryEntry
+	configPath    string
 }
 
 // NewAlertsHandler creates a new AlertsHandler.
@@ -72,6 +84,7 @@ func NewAlertsHandler() *AlertsHandler {
 			},
 		},
 		logs:       make([]map[string]interface{}, 0),
+		reboots:    make([]RebootHistoryEntry, 0),
 		configPath: defaultAlertsConfigPath,
 	}
 	h.loadConfigLocked()
@@ -83,6 +96,74 @@ func (h *AlertsHandler) SetEngine(eng *atengine.Engine) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.engine = eng
+	h.deps.Engine = eng
+	if h.bot != nil {
+		h.bot.UpdateDeps(h.deps)
+	}
+}
+
+// AttachServices binds live telemetry, modem, and network services for automatic alerts and Telegram bot control.
+func (h *AlertsHandler) AttachServices(deps telegram.BotDeps) {
+	h.mu.Lock()
+	h.deps = deps
+	if deps.Engine != nil {
+		h.engine = deps.Engine
+	}
+	if h.bot == nil {
+		h.bot = telegram.NewBot(deps)
+	} else {
+		h.bot.UpdateDeps(deps)
+	}
+
+	enabled := mapBool(h.discord, "enabled")
+	token := mapStr(h.discord, "bot_token")
+	chatID := mapStr(h.discord, "owner_discord_id")
+	configured := token != "" && chatID != ""
+	if configured {
+		h.discord["configured"] = true
+		h.discord["connected"] = true
+	}
+
+	startLive := !isRunningUnderGoTest()
+	h.bot.Configure(enabled, token, chatID, startLive)
+
+	if startLive && !h.watcherActive {
+		h.watcherActive = true
+		cause := h.recordCurrentBootLocked()
+		h.mu.Unlock()
+		go h.watcherLoop(cause)
+		return
+	}
+	h.mu.Unlock()
+}
+
+func (h *AlertsHandler) recordCurrentBootLocked() string {
+	if data, err := os.ReadFile(defaultRebootHistoryPath); err == nil {
+		var list []RebootHistoryEntry
+		if json.Unmarshal(data, &list) == nil {
+			h.reboots = list
+		}
+	}
+	cause := "unplanned"
+	if raw, err := os.ReadFile(defaultRebootCausePath); err == nil {
+		c := strings.TrimSpace(string(raw))
+		if c == "watchdog" || c == "user" || c == "scheduled" || c == "unplanned" {
+			cause = c
+		}
+		_ = os.Remove(defaultRebootCausePath)
+	}
+	entry := RebootHistoryEntry{
+		Epoch: time.Now().Unix(),
+		Cause: cause,
+	}
+	h.reboots = append([]RebootHistoryEntry{entry}, h.reboots...)
+	if len(h.reboots) > 30 {
+		h.reboots = h.reboots[:30]
+	}
+	if encoded, err := json.MarshalIndent(h.reboots, "", "  "); err == nil {
+		_ = platform.AtomicWriteFile(defaultRebootHistoryPath, encoded, 0644)
+	}
+	return cause
 }
 
 func (h *AlertsHandler) loadConfigLocked() {
@@ -110,6 +191,11 @@ func (h *AlertsHandler) loadConfigLocked() {
 	if cfg.Discord != nil {
 		for k, v := range cfg.Discord {
 			h.discord[k] = v
+		}
+		if mapStr(h.discord, "bot_token") != "" && mapStr(h.discord, "owner_discord_id") != "" {
+			h.discord["token_set"] = true
+			h.discord["configured"] = true
+			h.discord["connected"] = true
 		}
 	}
 	if cfg.Routing != nil {
@@ -165,6 +251,33 @@ func mapStr(m map[string]interface{}, key string) string {
 	return ""
 }
 
+func mapBool(m map[string]interface{}, key string) bool {
+	if m == nil {
+		return false
+	}
+	if b, ok := m[key].(bool); ok {
+		return b
+	}
+	return false
+}
+
+func mapInt(m map[string]interface{}, key string, fallback int) int {
+	if m == nil {
+		return fallback
+	}
+	switch v := m[key].(type) {
+	case int:
+		if v > 0 {
+			return v
+		}
+	case float64:
+		if int(v) > 0 {
+			return int(v)
+		}
+	}
+	return fallback
+}
+
 func sanitizeChannelForResponse(src map[string]interface{}, secretKeys ...string) map[string]interface{} {
 	out := make(map[string]interface{}, len(src))
 	secretSet := make(map[string]bool, len(secretKeys))
@@ -178,6 +291,28 @@ func sanitizeChannelForResponse(src map[string]interface{}, secretKeys ...string
 		out[k] = v
 	}
 	return out
+}
+
+func (h *AlertsHandler) isEventRoutedLocked(eventKey, channel string) bool {
+	eventsRaw, ok := h.routing["events"]
+	if !ok || eventsRaw == nil {
+		return false
+	}
+	switch evMap := eventsRaw.(type) {
+	case map[string]interface{}:
+		rowRaw, exists := evMap[eventKey]
+		if !exists || rowRaw == nil {
+			return false
+		}
+		switch row := rowRaw.(type) {
+		case map[string]bool:
+			return row[channel]
+		case map[string]interface{}:
+			b, _ := row[channel].(bool)
+			return b
+		}
+	}
+	return false
 }
 
 func (h *AlertsHandler) sendRealSMS(ctx context.Context, eng *atengine.Engine, phone, msg string) error {
@@ -211,66 +346,147 @@ func sendRealEmail(sender, recipient, appPassword, subject, body string) error {
 	return smtp.SendMail(addr, auth, sender, []string{recipient}, []byte(raw))
 }
 
-func sendRealDiscord(webhookURL, botToken, ownerID, body string) error {
-	client := &http.Client{Timeout: 8 * time.Second}
-	if webhookURL != "" {
-		payload, _ := json.Marshal(map[string]interface{}{"content": body})
-		req, err := http.NewRequest(http.MethodPost, webhookURL, bytes.NewBuffer(payload))
-		if err != nil {
-			return err
+func sendRealTelegram(ctx context.Context, botToken, chatID, body string) error {
+	return telegram.SendMessageDirect(ctx, nil, "", botToken, chatID, body, nil)
+}
+
+func (h *AlertsHandler) recordLog(trigger, channel, recipient, message string, sendErr error) {
+	status := "sent"
+	if sendErr != nil {
+		status = "failed"
+	}
+	entry := map[string]interface{}{
+		"timestamp": time.Now().Format("2006-01-02 15:04:05"),
+		"trigger":   trigger,
+		"channel":   channel,
+		"recipient": recipient,
+		"message":   message,
+		"status":    status,
+	}
+	if sendErr != nil {
+		entry["error"] = sendErr.Error()
+	}
+	h.mu.Lock()
+	h.logs = append(h.logs, entry)
+	if len(h.logs) > 500 {
+		h.logs = h.logs[len(h.logs)-500:]
+	}
+	h.mu.Unlock()
+}
+
+func (h *AlertsHandler) dispatchChannel(parentCtx context.Context, trigger, channel, plainMsg, htmlMsg string) {
+	ctx, cancel := context.WithTimeout(parentCtx, 20*time.Second)
+	defer cancel()
+	h.mu.Lock()
+	eng := h.engine
+	smsEnabled := mapBool(h.sms, "enabled")
+	phone := mapStr(h.sms, "recipient_phone")
+	emailEnabled := mapBool(h.email, "enabled")
+	sender := mapStr(h.email, "sender_email")
+	recipient := mapStr(h.email, "recipient_email")
+	appPass := mapStr(h.email, "app_password")
+	tgEnabled := mapBool(h.discord, "enabled")
+	botToken := mapStr(h.discord, "bot_token")
+	chatID := mapStr(h.discord, "owner_discord_id")
+	routed := h.isEventRoutedLocked(trigger, channel)
+	h.mu.Unlock()
+
+	if !routed {
+		return
+	}
+
+	switch channel {
+	case "sms":
+		if !smsEnabled || phone == "" {
+			return
 		}
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := client.Do(req)
-		if err != nil {
-			return err
+		err := h.sendRealSMS(ctx, eng, phone, plainMsg)
+		h.recordLog(trigger, "sms", phone, plainMsg, err)
+	case "email":
+		if !emailEnabled || sender == "" || recipient == "" || appPass == "" {
+			return
 		}
-		defer resp.Body.Close()
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return fmt.Errorf("discord webhook returned HTTP %d", resp.StatusCode)
+		err := sendRealEmail(sender, recipient, appPass, "QManager Alert: "+trigger, plainMsg)
+		h.recordLog(trigger, "email", recipient, plainMsg, err)
+	case "discord":
+		if !tgEnabled || botToken == "" || chatID == "" {
+			return
 		}
-		return nil
+		err := sendRealTelegram(ctx, botToken, chatID, htmlMsg)
+		h.recordLog(trigger, "discord", chatID, plainMsg, err)
 	}
-	if botToken == "" || ownerID == "" {
-		return fmt.Errorf("discord bot token and owner ID (or webhook URL) are required")
+}
+
+func (h *AlertsHandler) watcherLoop(bootCause string) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	var outageStart time.Time
+	var smsLostSent bool
+	var rebootAlertSent bool
+
+	for range ticker.C {
+		h.mu.Lock()
+		prober := h.deps.Prober
+		poller := h.deps.Poller
+		smsWaitMin := mapInt(h.sms, "threshold_minutes", 5)
+		emailWaitMin := mapInt(h.email, "threshold_minutes", 5)
+		tgWaitMin := mapInt(h.discord, "threshold_minutes", 5)
+		h.mu.Unlock()
+
+		online := false
+		var rttMs float64
+		if prober != nil {
+			ps := prober.GetStats()
+			if len(ps.RecentPoints) > 0 {
+				online = ps.LossPct < 100.0
+				rttMs = ps.AvgMs
+			}
+		} else if poller != nil {
+			if st := poller.GetStatus(); st != nil {
+				online = st.Online
+			}
+		}
+
+		if online && !rebootAlertSent {
+			rebootAlertSent = true
+			plain := fmt.Sprintf("Orbi LBR20 modem/router rebooted (cause: %s) and is back online.", bootCause)
+			htmlMsg := fmt.Sprintf("🔄 <b>Modem/Router Rebooted — Orbi LBR20</b>\nCause: <code>%s</code>\nStatus: Online (RTT %.0f ms)", bootCause, rttMs)
+			go h.dispatchChannel(context.Background(), "reboot", "sms", plain, htmlMsg)
+			go h.dispatchChannel(context.Background(), "reboot", "email", plain, htmlMsg)
+			go h.dispatchChannel(context.Background(), "reboot", "discord", plain, htmlMsg)
+		}
+
+		if !online {
+			if outageStart.IsZero() {
+				outageStart = time.Now()
+				smsLostSent = false
+			}
+			elapsed := time.Since(outageStart)
+			if !smsLostSent && elapsed >= time.Duration(smsWaitMin)*time.Minute {
+				smsLostSent = true
+				plain := fmt.Sprintf("Orbi LBR20 internet connection lost for %d min.", int(elapsed.Minutes()))
+				go h.dispatchChannel(context.Background(), "connection_lost", "sms", plain, plain)
+			}
+		} else if !outageStart.IsZero() {
+			outageDur := time.Since(outageStart).Round(time.Second)
+			outageStart = time.Time{}
+			smsLostSent = false
+
+			plain := fmt.Sprintf("Orbi LBR20 connection restored after %s (RTT %.0f ms).", outageDur, rttMs)
+			htmlMsg := fmt.Sprintf("🟢 <b>Connection Restored — Orbi LBR20</b>\nOutage duration: <code>%s</code>\nLatency: <code>%.0f ms</code>", outageDur, rttMs)
+
+			if outageDur >= time.Duration(smsWaitMin)*time.Minute {
+				go h.dispatchChannel(context.Background(), "connection_restored", "sms", plain, htmlMsg)
+			}
+			if outageDur >= time.Duration(emailWaitMin)*time.Minute {
+				go h.dispatchChannel(context.Background(), "connection_restored", "email", plain, htmlMsg)
+			}
+			if outageDur >= time.Duration(tgWaitMin)*time.Minute {
+				go h.dispatchChannel(context.Background(), "connection_restored", "discord", plain, htmlMsg)
+			}
+		}
 	}
-	// Open DM channel with owner_discord_id
-	dmReqBody, _ := json.Marshal(map[string]string{"recipient_id": ownerID})
-	dmReq, err := http.NewRequest(http.MethodPost, "https://discord.com/api/v10/users/@me/channels", bytes.NewBuffer(dmReqBody))
-	if err != nil {
-		return err
-	}
-	dmReq.Header.Set("Content-Type", "application/json")
-	dmReq.Header.Set("Authorization", "Bot "+botToken)
-	dmResp, err := client.Do(dmReq)
-	if err != nil {
-		return err
-	}
-	defer dmResp.Body.Close()
-	if dmResp.StatusCode < 200 || dmResp.StatusCode >= 300 {
-		return fmt.Errorf("discord DM channel creation failed: HTTP %d", dmResp.StatusCode)
-	}
-	var ch struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(dmResp.Body).Decode(&ch); err != nil || ch.ID == "" {
-		return fmt.Errorf("discord DM channel ID missing")
-	}
-	msgBody, _ := json.Marshal(map[string]string{"content": body})
-	msgReq, err := http.NewRequest(http.MethodPost, fmt.Sprintf("https://discord.com/api/v10/channels/%s/messages", ch.ID), bytes.NewBuffer(msgBody))
-	if err != nil {
-		return err
-	}
-	msgReq.Header.Set("Content-Type", "application/json")
-	msgReq.Header.Set("Authorization", "Bot "+botToken)
-	msgResp, err := client.Do(msgReq)
-	if err != nil {
-		return err
-	}
-	defer msgResp.Body.Close()
-	if msgResp.StatusCode < 200 || msgResp.StatusCode >= 300 {
-		return fmt.Errorf("discord send message failed: HTTP %d", msgResp.StatusCode)
-	}
-	return nil
 }
 
 // HandleAlerts handles GET/POST /cgi-bin/quecmanager/monitoring/alerts.sh
@@ -295,6 +511,10 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		reboots := h.reboots
+		if reboots == nil {
+			reboots = make([]RebootHistoryEntry, 0)
+		}
 		resp := map[string]interface{}{
 			"success": true,
 			"channels": map[string]interface{}{
@@ -322,7 +542,7 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 					"discord": true,
 				},
 			},
-			"reboots": []interface{}{},
+			"reboots": reboots,
 		}
 		h.mu.Unlock()
 		JSON(w, http.StatusOK, resp)
@@ -390,9 +610,8 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			sender := mapStr(h.email, "sender_email")
 			recipient := mapStr(h.email, "recipient_email")
 			appPass := mapStr(h.email, "app_password")
-			webhookURL := mapStr(h.discord, "webhook_url")
 			botToken := mapStr(h.discord, "bot_token")
-			ownerID := mapStr(h.discord, "owner_discord_id")
+			chatID := mapStr(h.discord, "owner_discord_id")
 			h.mu.Unlock()
 
 			var sendErr error
@@ -408,36 +627,13 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 					target = recipient
 					sendErr = sendRealEmail(sender, recipient, appPass, "QManager Test Alert", msg)
 				case "discord":
-					target = ownerID
-					if target == "" {
-						target = "webhook"
-					}
-					sendErr = sendRealDiscord(webhookURL, botToken, ownerID, msg)
+					target = chatID
+					htmlMsg := fmt.Sprintf("🔔 <b>QManager Test Alert</b>\n%s\n\nSend <code>/menu</code> to open the full router control panel.", msg)
+					sendErr = sendRealTelegram(r.Context(), botToken, chatID, htmlMsg)
 				}
 			}
 
-			status := "sent"
-			if sendErr != nil {
-				status = "failed"
-			}
-			entry := map[string]interface{}{
-				"timestamp": time.Now().Format("2006-01-02 15:04:05"),
-				"trigger":   "test",
-				"channel":   channel,
-				"recipient": target,
-				"message":   msg,
-				"status":    status,
-			}
-			if sendErr != nil {
-				entry["error"] = sendErr.Error()
-			}
-
-			h.mu.Lock()
-			h.logs = append(h.logs, entry)
-			if len(h.logs) > 500 {
-				h.logs = h.logs[len(h.logs)-500:]
-			}
-			h.mu.Unlock()
+			h.recordLog("test", channel, target, msg, sendErr)
 
 			if sendErr != nil {
 				JSON(w, http.StatusOK, map[string]interface{}{
@@ -489,16 +685,27 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 					}
 					h.discord[k] = v
 				}
+				tokSet, _ := h.discord["token_set"].(bool)
+				configured := mapStr(h.discord, "owner_discord_id") != "" && tokSet
 				if _, explicit := payload.Discord["configured"]; !explicit {
-					tokSet, _ := h.discord["token_set"].(bool)
-					h.discord["configured"] = (mapStr(h.discord, "owner_discord_id") != "" && tokSet) || mapStr(h.discord, "webhook_url") != ""
+					h.discord["configured"] = configured
 				}
+				h.discord["connected"] = configured
 			}
 			if payload.Routing != nil {
 				h.routing = payload.Routing
 			}
 
 			_ = h.saveConfigLocked()
+
+			if h.bot != nil {
+				h.bot.Configure(
+					mapBool(h.discord, "enabled"),
+					mapStr(h.discord, "bot_token"),
+					mapStr(h.discord, "owner_discord_id"),
+					!isRunningUnderGoTest(),
+				)
+			}
 			h.mu.Unlock()
 
 			Success(w, map[string]interface{}{"success": true, "message": "Alerts configuration saved"})

@@ -509,7 +509,7 @@ function DiscordPanel({ form }: { form: AlertsForm }) {
         hint={
           <ExternalHint
             text={t("alerts.channels.discord.token_hint")}
-            href="https://discord.com/developers/applications"
+            href="https://t.me/BotFather"
             linkLabel={t("alerts.channels.discord.token_link")}
           />
         }

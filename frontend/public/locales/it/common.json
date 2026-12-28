@@ -859,7 +859,7 @@
         "watchdog": "Watchdog"
       },
       "channel": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
@@ -929,28 +929,28 @@
     "channels": {
       "description": "Configura come ciascuno ti raggiunge.",
       "discord": {
-        "id_error": "Inserisci un ID utente Discord numerico da 17 a 20 cifre.",
-        "id_hint": "Attiva la Modalità sviluppatore, fai clic destro sul tuo nome, poi scegli Copia ID utente.",
-        "id_label": "ID Discord del proprietario",
-        "id_missing": "È necessario l'ID Discord del proprietario.",
-        "switch_off": "Gli avvisi via Discord sono disattivi.",
-        "switch_on": "Inviati come messaggio diretto dal tuo bot non appena la connessione torna.",
-        "switch_title": "Invia avvisi via Discord",
-        "test": "Invia un messaggio di prova",
-        "token_hide": "Nascondi il token del bot",
-        "token_hint": "Crea un bot e copia il suo token nel Discord Developer Portal.",
-        "token_keep": "Lascia vuoto per mantenere il token salvato",
-        "token_label": "Token del bot",
-        "token_link": "Apri il Discord Developer Portal",
-        "token_missing": "Per inviare avvisi via Discord è necessario un token del bot.",
-        "token_placeholder": "Incolla il token del tuo bot",
-        "token_show": "Mostra il token del bot"
+        "id_error": "Enter a valid numeric Telegram Chat ID (5 to 20 digits).",
+        "id_hint": "Message @userinfobot on Telegram to get your numeric Chat ID. Only this ID can control the router.",
+        "id_label": "Owner Chat ID",
+        "id_missing": "An owner Telegram Chat ID is required.",
+        "switch_off": "Telegram Bot and alerts are off.",
+        "switch_on": "Sends automatic alerts and enables full interactive router control via /menu.",
+        "switch_title": "Enable Telegram Bot & alerts",
+        "test": "Send a test Telegram",
+        "token_hide": "Hide bot token",
+        "token_hint": "Create a bot with @BotFather on Telegram and paste its HTTP API token.",
+        "token_keep": "Leave blank to keep the saved bot token",
+        "token_label": "Telegram Bot Token",
+        "token_link": "Open @BotFather",
+        "token_missing": "A Telegram bot token is required.",
+        "token_placeholder": "123456789:ABCdefGHIjklMNOpqrsTUVwxyz",
+        "token_show": "Show bot token"
       },
       "email": {
         "address_error": "Inserisci un indirizzo email valido.",
         "mailer_install": "Installa msmtp",
         "mailer_installing": "Installazione",
-        "mailer_missing": "Il client di posta msmtp non è installato, quindi le email non possono ancora essere inviate. SMS e Discord vengono comunque salvati.",
+        "mailer_missing": "Il client di posta msmtp non è installato, quindi le email non possono ancora essere inviate. SMS e Telegram vengono comunque salvati.",
         "mailer_recheck": "Controlla di nuovo",
         "password_hide": "Nascondi la password per le app",
         "password_hint": "Genera una password per le app per questo dispositivo nel tuo Account Google.",
@@ -981,7 +981,7 @@
       },
       "loading": "Caricamento dei canali di avviso…",
       "name": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
@@ -1021,7 +1021,7 @@
         "blocked_incomplete": "Completa la configurazione di questo canale, poi salva, per inviare un test.",
         "blocked_mailer": "Installa il client di posta msmtp per inviare un'email di prova.",
         "blocked_off": "Attiva questo canale, poi salva, per inviare un test.",
-        "blocked_offline": "Il bot Discord non è ancora connesso.",
+        "blocked_offline": "Save your Telegram Bot Token and Chat ID first.",
         "failed": "Non è stato possibile inviare il test.",
         "sending": "Invio in corso",
         "sent": "Inviato",
@@ -1047,7 +1047,7 @@
       },
       "cellAction": "{{event}} via {{channel}}: {{state}}",
       "channel": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },

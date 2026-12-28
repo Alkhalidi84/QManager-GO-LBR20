@@ -18,6 +18,7 @@ import (
 	"qmanager/internal/config"
 	"qmanager/internal/platform"
 	"qmanager/internal/sshd"
+	"qmanager/internal/telegram"
 	"qmanager/internal/telemetry"
 	"qmanager/internal/telemetry/bandwidth"
 )
@@ -119,7 +120,15 @@ func NewRouter(s AppServices) http.Handler {
 	publicH := handlers.NewPublicHandler(s.Poller, s.ConfigMgr, s.Identity)
 	watchdogH := handlers.NewWatchdogHandler(s.ConfigMgr, s.Watchdog)
 	alertsH := handlers.NewAlertsHandler()
-	alertsH.SetEngine(s.Engine)
+	alertsH.AttachServices(telegram.BotDeps{
+		Engine:    s.Engine,
+		Poller:    s.Poller,
+		Prober:    s.Prober,
+		Watchdog:  s.Watchdog,
+		Bandwidth: s.Bandwidth,
+		ConfigMgr: s.ConfigMgr,
+		Identity:  s.Identity,
+	})
 	simRegH := handlers.NewSimRegistryHandler(filepath.Join(configDir, "known_sims.json"), s.Poller)
 	sysH := handlers.NewSystemHandler(s.Identity, s.ConfigMgr, s.Poller)
 	sshH := handlers.NewSSHHandler(s.SSHManager)

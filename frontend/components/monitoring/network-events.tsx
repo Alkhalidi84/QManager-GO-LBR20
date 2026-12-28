@@ -8,6 +8,7 @@ import {
   CheckCircle2Icon,
   HistoryIcon,
   RefreshCwIcon,
+  Trash2Icon,
   TriangleAlertIcon,
   ZapIcon,
   ZapOffIcon,
@@ -79,8 +80,15 @@ const NetworkEventsComponent = () => {
   const nowSec = useNowSec();
   const timeAgo = useTimeAgo();
 
-  const { events, isLoading, isRefreshing, error, refresh } =
-    useRecentActivities({ maxEvents: SERVED_EVENTS, enabled: autoRefresh });
+  const {
+    events,
+    isLoading,
+    isRefreshing,
+    isClearing,
+    error,
+    refresh,
+    clearEvents,
+  } = useRecentActivities({ maxEvents: SERVED_EVENTS, enabled: autoRefresh });
 
   // Computed over the FULL newest-first array; the set keys into it by index.
   const unresolved = React.useMemo(() => computeUnresolved(events), [events]);
@@ -180,6 +188,17 @@ const NetworkEventsComponent = () => {
                   className={cn(PILL_GLYPH, isRefreshing && "animate-spin")}
                 />
                 {c("networkEvents.actions.refresh")}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void clearEvents()}
+                disabled={isClearing || events.length === 0}
+                className={cn(PILL_ACTION, FILTER_PILL_REST)}
+              >
+                <Trash2Icon className={PILL_GLYPH} />
+                {isClearing ? "Clearing..." : "Clear log"}
               </Button>
             </>
           }

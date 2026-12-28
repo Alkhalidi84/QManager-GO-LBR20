@@ -859,7 +859,7 @@
         "watchdog": "Watchdog"
       },
       "channel": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
@@ -929,28 +929,28 @@
     "channels": {
       "description": "Atur bagaimana masing-masing menjangkau Anda.",
       "discord": {
-        "id_error": "Masukkan ID pengguna Discord berupa angka 17 hingga 20 digit.",
-        "id_hint": "Aktifkan Developer Mode, klik kanan nama Anda, lalu pilih Copy User ID.",
-        "id_label": "ID Discord pemilik",
-        "id_missing": "ID Discord pemilik diperlukan.",
-        "switch_off": "Peringatan Discord mati.",
-        "switch_on": "Dikirim sebagai pesan langsung dari bot Anda setelah koneksi kembali.",
-        "switch_title": "Kirim peringatan Discord",
-        "test": "Kirim pesan tes",
-        "token_hide": "Sembunyikan token bot",
-        "token_hint": "Buat bot dan salin tokennya di Discord Developer Portal.",
-        "token_keep": "Biarkan kosong untuk tetap memakai token tersimpan",
-        "token_label": "Token bot",
-        "token_link": "Buka Discord Developer Portal",
-        "token_missing": "Token bot diperlukan untuk mengirim peringatan Discord.",
-        "token_placeholder": "Tempel token bot Anda",
-        "token_show": "Tampilkan token bot"
+        "id_error": "Enter a valid numeric Telegram Chat ID (5 to 20 digits).",
+        "id_hint": "Message @userinfobot on Telegram to get your numeric Chat ID. Only this ID can control the router.",
+        "id_label": "Owner Chat ID",
+        "id_missing": "An owner Telegram Chat ID is required.",
+        "switch_off": "Telegram Bot and alerts are off.",
+        "switch_on": "Sends automatic alerts and enables full interactive router control via /menu.",
+        "switch_title": "Enable Telegram Bot & alerts",
+        "test": "Send a test Telegram",
+        "token_hide": "Hide bot token",
+        "token_hint": "Create a bot with @BotFather on Telegram and paste its HTTP API token.",
+        "token_keep": "Leave blank to keep the saved bot token",
+        "token_label": "Telegram Bot Token",
+        "token_link": "Open @BotFather",
+        "token_missing": "A Telegram bot token is required.",
+        "token_placeholder": "123456789:ABCdefGHIjklMNOpqrsTUVwxyz",
+        "token_show": "Show bot token"
       },
       "email": {
         "address_error": "Masukkan alamat email yang valid.",
         "mailer_install": "Instal msmtp",
         "mailer_installing": "Menginstal…",
-        "mailer_missing": "Mailer msmtp belum terinstal, jadi email belum bisa dikirim. SMS dan Discord tetap tersimpan.",
+        "mailer_missing": "Mailer msmtp belum terinstal, jadi email belum bisa dikirim. SMS dan Telegram tetap tersimpan.",
         "mailer_recheck": "Periksa lagi",
         "password_hide": "Sembunyikan kata sandi aplikasi",
         "password_hint": "Buat kata sandi aplikasi untuk perangkat ini di Akun Google Anda.",
@@ -981,7 +981,7 @@
       },
       "loading": "Memuat saluran peringatan",
       "name": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
@@ -1021,7 +1021,7 @@
         "blocked_incomplete": "Selesaikan penyiapan saluran ini, lalu simpan, untuk mengirim tes.",
         "blocked_mailer": "Instal mailer msmtp untuk mengirim email tes.",
         "blocked_off": "Aktifkan saluran ini, lalu simpan, untuk mengirim tes.",
-        "blocked_offline": "Bot Discord belum terhubung.",
+        "blocked_offline": "Save your Telegram Bot Token and Chat ID first.",
         "failed": "Tes tidak dapat dikirim.",
         "sending": "Mengirim…",
         "sent": "Terkirim",
@@ -1047,7 +1047,7 @@
       },
       "cellAction": "{{event}} lewat {{channel}}: {{state}}",
       "channel": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },

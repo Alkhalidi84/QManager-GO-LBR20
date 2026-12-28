@@ -885,7 +885,7 @@
       "channel": {
         "sms": "SMS",
         "email": "Email",
-        "discord": "Discord"
+        "discord": "Telegram"
       },
       "channelStatus": {
         "ready": "Ready",
@@ -945,7 +945,7 @@
       "name": {
         "sms": "SMS",
         "email": "Email",
-        "discord": "Discord"
+        "discord": "Telegram"
       },
       "status": {
         "ready": "Ready",
@@ -983,29 +983,29 @@
         "password_missing": "An app password is required to send email.",
         "password_show": "Show app password",
         "password_hide": "Hide app password",
-        "mailer_missing": "The msmtp mailer is not installed, so email cannot be sent yet. SMS and Discord still save.",
+        "mailer_missing": "The msmtp mailer is not installed, so email cannot be sent yet. SMS and Telegram still save.",
         "mailer_install": "Install msmtp",
         "mailer_installing": "Installing",
         "mailer_recheck": "Check again",
         "test": "Send a test email"
       },
       "discord": {
-        "switch_title": "Send Discord alerts",
-        "switch_on": "Sent as a direct message from your bot once the connection is back.",
-        "switch_off": "Discord alerts are off.",
-        "id_label": "Owner Discord ID",
-        "id_hint": "Turn on Developer Mode, right-click your name, then choose Copy User ID.",
-        "id_error": "Enter a numeric Discord user ID of 17 to 20 digits.",
-        "id_missing": "An owner Discord ID is required.",
-        "token_label": "Bot token",
-        "token_hint": "Create a bot and copy its token in the Discord Developer Portal.",
-        "token_link": "Open the Discord Developer Portal",
-        "token_placeholder": "Paste your bot token",
-        "token_keep": "Leave blank to keep the saved token",
-        "token_missing": "A bot token is required to send Discord alerts.",
+        "switch_title": "Enable Telegram Bot & alerts",
+        "switch_on": "Sends automatic alerts and enables full interactive router control via /menu.",
+        "switch_off": "Telegram Bot and alerts are off.",
+        "id_label": "Owner Chat ID",
+        "id_hint": "Message @userinfobot on Telegram to get your numeric Chat ID. Only this ID can control the router.",
+        "id_error": "Enter a valid numeric Telegram Chat ID (5 to 20 digits).",
+        "id_missing": "An owner Telegram Chat ID is required.",
+        "token_label": "Telegram Bot Token",
+        "token_hint": "Create a bot with @BotFather on Telegram and paste its HTTP API token.",
+        "token_link": "Open @BotFather",
+        "token_placeholder": "123456789:ABCdefGHIjklMNOpqrsTUVwxyz",
+        "token_keep": "Leave blank to keep the saved bot token",
+        "token_missing": "A Telegram bot token is required.",
         "token_show": "Show bot token",
         "token_hide": "Hide bot token",
-        "test": "Send a test message"
+        "test": "Send a test Telegram"
       },
       "threshold_label": "Wait before alerting",
       "threshold_hint": "This channel sends only when the whole outage lasted at least this long. Every channel measures the same outage against its own wait.",
@@ -1019,7 +1019,7 @@
         "blocked_off": "Turn this channel on, then save, to send a test.",
         "blocked_incomplete": "Finish setting this channel up, then save, to send a test.",
         "blocked_mailer": "Install the msmtp mailer to send a test email.",
-        "blocked_offline": "The Discord bot is not connected yet.",
+        "blocked_offline": "Save your Telegram Bot Token and Chat ID first.",
         "blocked_dirty": "Save your changes first. A test runs against the saved settings.",
         "blocked_busy": "Another test is still running."
       },
@@ -1059,7 +1059,7 @@
       "channel": {
         "sms": "SMS",
         "email": "Email",
-        "discord": "Discord"
+        "discord": "Telegram"
       },
       "sr": {
         "sent": "Alert sent",

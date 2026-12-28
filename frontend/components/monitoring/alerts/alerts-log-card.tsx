@@ -121,7 +121,7 @@ const CHANNEL_KEY: Record<AlertChannel, string> = {
 const CHANNEL_EN: Record<AlertChannel, string> = {
   sms: "SMS",
   email: "Email",
-  discord: "Discord",
+  discord: "Telegram",
 };
 
 /** The backend can name a cause we have no presentation for; fall back rather

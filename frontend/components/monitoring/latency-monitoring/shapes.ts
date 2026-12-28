@@ -142,7 +142,7 @@ export const CHART = {
   PLOT_H: "h-[200px]",
   LOSS_H: "h-[72px]",
   /** A number, not a class: recharts takes it as the `YAxis` width prop. */
-  AXIS_W: 34,
+  AXIS_W: 44,
   TICK_INK:
     "[&_.recharts-cartesian-axis-tick_text]:fill-on-surface-variant [&_.recharts-cartesian-axis-tick_text]:tabular-nums [&_.recharts-cartesian-axis-tick_text]:text-xs [&_.recharts-cartesian-axis-tick_text]:font-medium",
   LEGEND:

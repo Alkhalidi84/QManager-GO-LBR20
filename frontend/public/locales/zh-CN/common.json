@@ -859,7 +859,7 @@
         "watchdog": "看门狗"
       },
       "channel": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
@@ -929,28 +929,28 @@
     "channels": {
       "description": "设置每种渠道如何联系到你。",
       "discord": {
-        "id_error": "请输入 17 到 20 位数字的 Discord 用户 ID。",
-        "id_hint": "开启开发者模式，右键点击你的用户名，然后选择“复制用户 ID”。",
-        "id_label": "所有者 Discord ID",
-        "id_missing": "需要填写所有者 Discord ID。",
-        "switch_off": "Discord 提醒已关闭。",
-        "switch_on": "连接恢复后，由你的机器人以私信形式发送。",
-        "switch_title": "发送 Discord 提醒",
-        "test": "发送测试消息",
-        "token_hide": "隐藏机器人令牌",
-        "token_hint": "在 Discord 开发者门户中创建一个机器人，并复制其令牌。",
-        "token_keep": "留空以保留已保存的令牌",
-        "token_label": "机器人令牌",
-        "token_link": "打开 Discord 开发者门户",
-        "token_missing": "需要机器人令牌才能发送 Discord 提醒。",
-        "token_placeholder": "粘贴你的机器人令牌",
-        "token_show": "显示机器人令牌"
+        "id_error": "Enter a valid numeric Telegram Chat ID (5 to 20 digits).",
+        "id_hint": "Message @userinfobot on Telegram to get your numeric Chat ID. Only this ID can control the router.",
+        "id_label": "Owner Chat ID",
+        "id_missing": "An owner Telegram Chat ID is required.",
+        "switch_off": "Telegram Bot and alerts are off.",
+        "switch_on": "Sends automatic alerts and enables full interactive router control via /menu.",
+        "switch_title": "Enable Telegram Bot & alerts",
+        "test": "Send a test Telegram",
+        "token_hide": "Hide bot token",
+        "token_hint": "Create a bot with @BotFather on Telegram and paste its HTTP API token.",
+        "token_keep": "Leave blank to keep the saved bot token",
+        "token_label": "Telegram Bot Token",
+        "token_link": "Open @BotFather",
+        "token_missing": "A Telegram bot token is required.",
+        "token_placeholder": "123456789:ABCdefGHIjklMNOpqrsTUVwxyz",
+        "token_show": "Show bot token"
       },
       "email": {
         "address_error": "请输入有效的邮箱地址。",
         "mailer_install": "安装 msmtp",
         "mailer_installing": "正在安装…",
-        "mailer_missing": "尚未安装 msmtp 邮件程序，因此暂时无法发送邮件提醒。SMS 和 Discord 仍可正常保存。",
+        "mailer_missing": "尚未安装 msmtp 邮件程序，因此暂时无法发送邮件提醒。SMS 和 Telegram 仍可正常保存。",
         "mailer_recheck": "重新检查",
         "password_hide": "隐藏应用专用密码",
         "password_hint": "在你的 Google 账号中为此设备生成一个应用专用密码。",
@@ -981,7 +981,7 @@
       },
       "loading": "正在加载提醒渠道",
       "name": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
@@ -1021,7 +1021,7 @@
         "blocked_incomplete": "请先完成此渠道的设置并保存，才能发送测试。",
         "blocked_mailer": "安装 msmtp 邮件程序才能发送测试邮件。",
         "blocked_off": "请先开启此渠道并保存，才能发送测试。",
-        "blocked_offline": "Discord 机器人尚未连接。",
+        "blocked_offline": "Save your Telegram Bot Token and Chat ID first.",
         "failed": "测试未能发送。",
         "sending": "发送中…",
         "sent": "已发送",
@@ -1047,7 +1047,7 @@
       },
       "cellAction": "{{channel}} 的 {{event}}：{{state}}",
       "channel": {
-        "discord": "Discord",
+        "discord": "Telegram",
         "email": "Email",
         "sms": "SMS"
       },
