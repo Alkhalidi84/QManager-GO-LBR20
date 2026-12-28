@@ -110,7 +110,7 @@ func TestWatchdog_4TierEscalationSequence(t *testing.T) {
 		t.Fatalf("expected current tier 2, got %d", tier)
 	}
 	history = mock.GetHistory()
-	if len(history) < 2 || history[0] != "AT+CFUN=0" || history[1] != "AT+CFUN=1" {
+	if len(history) < 3 || history[0] != `AT+QNWLOCK="common/4g"` || history[1] != "AT+CFUN=0" || history[2] != "AT+CFUN=1" {
 		t.Fatalf("expected Tier 2 AT commands [AT+CFUN=0, AT+CFUN=1], got %v", history)
 	}
 
@@ -426,7 +426,7 @@ func TestWatchdog_TierSkipping(t *testing.T) {
 		t.Fatalf("expected Tier 2 executed (Tier 1 skipped), got %d", tier)
 	}
 	hist := mock.GetHistory()
-	if len(hist) < 2 || hist[0] != "AT+CFUN=0" || hist[1] != "AT+CFUN=1" {
+	if len(hist) < 3 || hist[0] != `AT+QNWLOCK="common/4g"` || hist[1] != "AT+CFUN=0" || hist[2] != "AT+CFUN=1" {
 		t.Fatalf("expected Tier 2 commands, got %v", hist)
 	}
 
