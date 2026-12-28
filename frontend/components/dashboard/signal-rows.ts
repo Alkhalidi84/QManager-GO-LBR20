@@ -96,11 +96,13 @@ export function buildSignalRows(
   family: "lte",
   data: LteStatus | null,
   t: TFunction,
+  networkType?: string,
 ): SignalCardModel;
 export function buildSignalRows(
   family: RadioFamily,
   data: NrStatus | LteStatus | null,
   t: TFunction,
+  networkType?: string,
 ): SignalCardModel {
   // The overloads above are what the call sites see, and they are what keeps
   // `family` and `data` from being mixed up. Inside the implementation the
