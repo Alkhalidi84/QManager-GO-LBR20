@@ -341,6 +341,7 @@ func (h *UpdateHandler) handleSaveSettings(w http.ResponseWriter, autoUpdateEnab
 	}
 
 	// Auto-update preferences are persisted in config (LBR20 updates are managed manually via opkg)
+	cfg := h.cfgMgr.Get()
 
 	Success(w, map[string]interface{}{
 		"success": true,
