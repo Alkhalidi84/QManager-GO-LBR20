@@ -18,7 +18,7 @@ build-frontend:
 	cp -r $(FRONTEND_DIR)/out/* $(DIST_DIR)/
 
 build-backend:
-	@echo "==> Compiling Go ARMv7 Binary (RG501Q-EU / RM520N-GL)..."
+	@echo "==> Compiling Go ARMv7 Binary (Netgear Orbi LBR20 / Quectel EG18-EA)..."
 	cd $(BACKEND_DIR) && GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -ldflags="-s -w" -o ../$(OUTPUT_BIN) ./cmd/qmanager
 
 build: build-frontend build-backend

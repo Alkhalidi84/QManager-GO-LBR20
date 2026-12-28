@@ -35,7 +35,7 @@ type SMSHandler struct {
 func NewSMSHandler(eng *atengine.Engine) *SMSHandler {
 	return &SMSHandler{
 		engine:   eng,
-		atDevice: "/dev/smd11",
+		atDevice: "/dev/ttyUSB3",
 	}
 }
 

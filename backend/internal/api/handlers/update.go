@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	CurrentQManagerVersion = "1.3.25"
+	CurrentQManagerVersion = "1.4.0"
 	DefaultGitHubRepo      = "Alkhalidi84/QManager-GO-LBR20"
 	DefaultUpdateLockFile  = "/tmp/qmanager_update.lock"
 	DefaultUpdateDir       = "/tmp/qmanager_update"
@@ -340,13 +340,7 @@ func (h *UpdateHandler) handleSaveSettings(w http.ResponseWriter, autoUpdateEnab
 		return
 	}
 
-	// Trigger qmanager_auto_update_arm if available
-	cfg := h.cfgMgr.Get()
-	if cfg.Update.AutoUpdateEnabled == 1 {
-		_ = exec.Command("sudo", "-n", "/usr/bin/qmanager_auto_update_arm", "on").Run()
-	} else {
-		_ = exec.Command("sudo", "-n", "/usr/bin/qmanager_auto_update_arm", "off").Run()
-	}
+	// Auto-update preferences are persisted in config (LBR20 updates are managed manually via opkg)
 
 	Success(w, map[string]interface{}{
 		"success": true,

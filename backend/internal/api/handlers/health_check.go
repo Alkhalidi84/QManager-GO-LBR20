@@ -181,7 +181,7 @@ func (h *HealthCheckHandler) executeDiagnostics(jobID string) {
 	// 2.1 Character Device Node & RW Permissions
 	tPerm1Start := time.Now()
 	smdNode := ""
-	for _, node := range []string{"/dev/smd11", "/dev/smd7", "/dev/ttyUSB2", "/dev/ttyUSB1"} {
+	for _, node := range []string{"/dev/ttyUSB3", "/dev/ttyUSB2", "/dev/ttyUSB1", "/dev/smd11", "/dev/smd7"} {
 		if fi, err := os.Stat(node); err == nil {
 			smdNode = fmt.Sprintf("%s (mode: %v)", node, fi.Mode())
 			break
@@ -278,16 +278,16 @@ func (h *HealthCheckHandler) executeDiagnostics(jobID string) {
 		items = append(items, HealthCheckItem{
 			ID:         "at_serial_ping",
 			Category:   "at_transport",
-			Label:      "Baseband AT Serial Interface (/dev/smd11)",
+			Label:      "USB AT Serial Interface (/dev/ttyUSB*)",
 			Status:     "pass",
 			DurationMS: d1,
-			Detail:     "Baseband AT transport responsive (OK)",
+			Detail:     "USB AT transport responsive (OK)",
 		})
 	} else {
 		items = append(items, HealthCheckItem{
 			ID:         "at_serial_ping",
 			Category:   "at_transport",
-			Label:      "Baseband AT Serial Interface (/dev/smd11)",
+			Label:      "USB AT Serial Interface (/dev/ttyUSB*)",
 			Status:     "fail",
 			DurationMS: d1,
 			Detail:     fmt.Sprintf("AT serial communication failed: %v", err1),

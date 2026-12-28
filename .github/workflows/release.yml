@@ -56,7 +56,7 @@ jobs:
       - name: Compile Standalone Binaries (Pure Go)
         working-directory: backend
         run: |
-          # 1. ARMv7 (Quectel RG501Q-EU SDX55 & RM520N-GL SDX65)
+          # 1. ARMv7 (Netgear Orbi LBR20 · Quectel EG18-EA)
           GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -ldflags="-s -w" -o ../dist/qmanager-linux-armv7 ./cmd/qmanager
 
           # 2. ARM64 (AArch64 Modems / OpenWrt / Raspberry Pi)
