@@ -24,10 +24,13 @@ var (
 
 // ScenarioConfig matches the frontend ConnectionScenario.config shape.
 type ScenarioConfig struct {
-	NetworkMode string `json:"network_mode"`
-	LTEBands    string `json:"lte_bands"`
-	NSANRBands  string `json:"nsa_nr_bands"`
-	SANRBands   string `json:"sa_nr_bands"`
+	NetworkMode  string `json:"network_mode"`
+	AtModeValue  string `json:"atModeValue"`
+	Mode         string `json:"mode"`
+	Optimization string `json:"optimization"`
+	LTEBands     string `json:"lte_bands"`
+	NSANRBands   string `json:"nsa_nr_bands"`
+	SANRBands    string `json:"sa_nr_bands"`
 }
 
 // ScenarioDefinition represents a custom or built-in scenario configuration.
@@ -48,15 +51,28 @@ type ScenarioDefinition struct {
 
 func normalizeScenarioConfig(s *ScenarioDefinition) {
 	if s.Config == nil {
+		mode := strings.TrimSpace(s.ModePref)
+		if mode == "" {
+			mode = "AUTO"
+		}
 		s.Config = &ScenarioConfig{
-			NetworkMode: s.ModePref,
-			LTEBands:    strings.Join(s.LTEBands, ":"),
-			NSANRBands:  strings.Join(s.NRNSABands, ":"),
-			SANRBands:   strings.Join(s.NRSABands, ":"),
+			NetworkMode:  mode,
+			AtModeValue:  mode,
+			Mode:         mode,
+			Optimization: "Custom",
+			LTEBands:     strings.Join(s.LTEBands, ":"),
+			NSANRBands:   strings.Join(s.NRNSABands, ":"),
+			SANRBands:    strings.Join(s.NRSABands, ":"),
 		}
 	} else {
-		if s.ModePref == "" && s.Config.NetworkMode != "" {
-			s.ModePref = s.Config.NetworkMode
+		if s.ModePref == "" {
+			if s.Config.AtModeValue != "" {
+				s.ModePref = s.Config.AtModeValue
+			} else if s.Config.NetworkMode != "" {
+				s.ModePref = s.Config.NetworkMode
+			} else if s.Config.Mode != "" {
+				s.ModePref = s.Config.Mode
+			}
 		}
 		if len(s.LTEBands) == 0 && strings.TrimSpace(s.Config.LTEBands) != "" {
 			s.LTEBands = splitNonEmpty(s.Config.LTEBands, ":")
@@ -67,7 +83,16 @@ func normalizeScenarioConfig(s *ScenarioDefinition) {
 		if len(s.NRSABands) == 0 && strings.TrimSpace(s.Config.SANRBands) != "" {
 			s.NRSABands = splitNonEmpty(s.Config.SANRBands, ":")
 		}
-		s.Config.NetworkMode = s.ModePref
+		mode := strings.TrimSpace(s.ModePref)
+		if mode == "" {
+			mode = "AUTO"
+		}
+		s.Config.NetworkMode = mode
+		s.Config.AtModeValue = mode
+		s.Config.Mode = mode
+		if strings.TrimSpace(s.Config.Optimization) == "" {
+			s.Config.Optimization = "Custom"
+		}
 		s.Config.LTEBands = strings.Join(s.LTEBands, ":")
 		s.Config.NSANRBands = strings.Join(s.NRNSABands, ":")
 		s.Config.SANRBands = strings.Join(s.NRSABands, ":")

@@ -745,15 +745,15 @@ const ProfileRow = ({
 }) => {
   const { t } = useTranslation("cellular");
   const isActive = status !== "inactive";
-  const schedule = summary.scenario.schedule;
+  const schedule = summary.scenario?.schedule ?? { enabled: false, blocks: [] };
   const blocks = schedule.blocks?.length ?? 0;
   const scheduled = schedule.enabled && blocks > 0;
   const discStatus = busy ? "applying" : status;
-  const apnName = full?.settings.apn.name.trim() ?? "";
+  const apnName = full?.settings?.apn?.name?.trim() ?? "";
   // Reads through the SAME prefetched detail the APN tag does, so the two tags
   // appear together or not at all — never an APN with the IMEI silently absent
   // because the detail had not landed.
-  const imeiOverridden = (full?.settings.imei.trim() ?? "") !== "";
+  const imeiOverridden = (full?.settings?.imei?.trim() ?? "") !== "";
 
   // Every action on this row fires a modem mutation, so all of them go dead
   // while ANY mutation is in flight — this row's own apply or one belonging to
@@ -858,7 +858,7 @@ const ProfileRow = ({
       {scheduled ? (
         <ScheduleMiniBar
           schedule={schedule}
-          fallbackScenarioId={summary.scenario.default}
+          fallbackScenarioId={summary.scenario?.default ?? "balanced"}
           now={now}
         />
       ) : (

@@ -193,25 +193,25 @@ export const ActiveConfigCard = ({
       <div className="flex flex-col gap-2">
         <ConfigRow
           label={t("scenarios.active_config.rows.network_mode")}
-          value={modeLabel(t, scenario.config.atModeValue)}
+          value={modeLabel(t, scenario.config?.atModeValue ?? "")}
         />
         <ConfigRow
           label={t("scenarios.active_config.rows.optimization")}
-          value={optimizationLabel(t, scenario.config.optimization)}
+          value={optimizationLabel(t, scenario.config?.optimization ?? "Custom")}
         />
         <ConfigRow
           label={t("scenarios.active_config.rows.lte_bands")}
-          value={bandsLabel(t, scenario.config.lte_bands)}
+          value={bandsLabel(t, scenario.config?.lte_bands ?? "")}
         />
         {!isLteOnly && (
           <>
             <ConfigRow
               label={t("scenarios.active_config.rows.nr_sa_bands")}
-              value={bandsLabel(t, scenario.config.sa_nr_bands)}
+              value={bandsLabel(t, scenario.config?.sa_nr_bands ?? "")}
             />
             <ConfigRow
               label={t("scenarios.active_config.rows.nr_nsa_bands")}
-              value={bandsLabel(t, scenario.config.nsa_nr_bands)}
+              value={bandsLabel(t, scenario.config?.nsa_nr_bands ?? "")}
             />
           </>
         )}

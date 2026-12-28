@@ -2,7 +2,7 @@
 set -euo pipefail
 
 BIN_PATH="${1:-qmanager-armv7}"
-VERSION="${2:-1.5.3-lbr20}"
+VERSION="${2:-1.5.4-lbr20}"
 ARCH="${3:-arm_cortex-a7_neon-vfpv4}"
 OUT_IPK="${4:-qmanager_${VERSION}_${ARCH}.ipk}"
 

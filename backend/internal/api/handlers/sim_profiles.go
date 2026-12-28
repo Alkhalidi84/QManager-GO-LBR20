@@ -64,7 +64,9 @@ type ScenarioBlock struct {
 type SIMProfile struct {
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
+	MNO       string          `json:"mno,omitempty"`
 	ICCID     string          `json:"iccid,omitempty"`
+	SIMICCID  string          `json:"sim_iccid,omitempty"`
 	Settings  ProfileSettings `json:"settings"`
 	Scenario  *ScenarioBlock  `json:"scenario,omitempty"`
 	CreatedAt int64           `json:"created_at,omitempty"`
@@ -73,15 +75,59 @@ type SIMProfile struct {
 
 // ProfileSummary is a lightweight view for profile lists.
 type ProfileSummary struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	ICCID     string `json:"iccid,omitempty"`
-	APN       string `json:"apn"`
-	PDPType   string `json:"pdp_type"`
-	CID       int    `json:"cid"`
-	IsActive  bool   `json:"is_active"`
-	CreatedAt int64  `json:"created_at,omitempty"`
-	UpdatedAt int64  `json:"updated_at,omitempty"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	MNO       string         `json:"mno"`
+	ICCID     string         `json:"iccid,omitempty"`
+	SIMICCID  string         `json:"sim_iccid"`
+	APN       string         `json:"apn"`
+	PDPType   string         `json:"pdp_type"`
+	CID       int            `json:"cid"`
+	IsActive  bool           `json:"is_active"`
+	Scenario  *ScenarioBlock `json:"scenario"`
+	CreatedAt int64          `json:"created_at,omitempty"`
+	UpdatedAt int64          `json:"updated_at,omitempty"`
+}
+
+func defaultScenarioBlock(fallback string) *ScenarioBlock {
+	if strings.TrimSpace(fallback) == "" {
+		fallback = "balanced"
+	}
+	sb := &ScenarioBlock{Default: fallback}
+	sb.Schedule.Blocks = make([]struct {
+		Days       []int  `json:"days"`
+		StartTime  string `json:"start_time"`
+		EndTime    string `json:"end_time"`
+		ScenarioID string `json:"scenario_id"`
+	}, 0)
+	return sb
+}
+
+func normalizeSIMProfile(p *SIMProfile) {
+	if p.SIMICCID == "" && p.ICCID != "" {
+		p.SIMICCID = p.ICCID
+	} else if p.ICCID == "" && p.SIMICCID != "" {
+		p.ICCID = p.SIMICCID
+	}
+	if p.Scenario == nil {
+		p.Scenario = defaultScenarioBlock(p.Settings.ScenarioID)
+	} else {
+		if strings.TrimSpace(p.Scenario.Default) == "" {
+			if strings.TrimSpace(p.Settings.ScenarioID) != "" {
+				p.Scenario.Default = p.Settings.ScenarioID
+			} else {
+				p.Scenario.Default = "balanced"
+			}
+		}
+		if p.Scenario.Schedule.Blocks == nil {
+			p.Scenario.Schedule.Blocks = make([]struct {
+				Days       []int  `json:"days"`
+				StartTime  string `json:"start_time"`
+				EndTime    string `json:"end_time"`
+				ScenarioID string `json:"scenario_id"`
+			}, 0)
+		}
+	}
 }
 
 // ProfileApplyState represents async profile application state.
@@ -182,14 +228,18 @@ func (h *SIMProfileHandler) List(w http.ResponseWriter, r *http.Request) {
 			if err := json.Unmarshal(data, &p); err != nil {
 				continue
 			}
+			normalizeSIMProfile(&p)
 			summaries = append(summaries, ProfileSummary{
 				ID:        p.ID,
 				Name:      p.Name,
+				MNO:       p.MNO,
 				ICCID:     p.ICCID,
+				SIMICCID:  p.SIMICCID,
 				APN:       p.Settings.APN,
 				PDPType:   p.Settings.PDPType,
 				CID:       p.Settings.CID,
 				IsActive:  p.ID == activeID,
+				Scenario:  p.Scenario,
 				CreatedAt: p.CreatedAt,
 				UpdatedAt: p.UpdatedAt,
 			})
@@ -245,6 +295,7 @@ func (h *SIMProfileHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	normalizeSIMProfile(&p)
 	JSON(w, http.StatusOK, p)
 }
 
@@ -269,6 +320,10 @@ func (h *SIMProfileHandler) Save(w http.ResponseWriter, r *http.Request) {
 	if p.ICCID == "" && req.SIMICCID != "" {
 		p.ICCID = strings.TrimSpace(req.SIMICCID)
 	}
+	if p.MNO == "" && req.MNO != "" {
+		p.MNO = strings.TrimSpace(req.MNO)
+	}
+	normalizeSIMProfile(&p)
 	if p.Settings.APN == "" && req.APNName != "" {
 		p.Settings.APN = strings.TrimSpace(req.APNName)
 	}

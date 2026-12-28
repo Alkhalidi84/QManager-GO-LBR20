@@ -44,6 +44,10 @@ func (h *PublicHandler) Overview(w http.ResponseWriter, r *http.Request) {
 			"sinr":          cc.SINR,
 		})
 	}
+	var sinrVal interface{} = status.SINR
+	if status.Mode == "WCDMA" || status.Mode == "GSM" {
+		sinrVal = nil
+	}
 	if len(bands) == 0 && status.Band != "" {
 		bands = append(bands, map[string]interface{}{
 			"band":          status.Band,
@@ -51,7 +55,7 @@ func (h *PublicHandler) Overview(w http.ResponseWriter, r *http.Request) {
 			"pci":           status.PCID,
 			"rsrp":          status.RSRP,
 			"rsrq":          status.RSRQ,
-			"sinr":          status.SINR,
+			"sinr":          sinrVal,
 		})
 	}
 
@@ -78,7 +82,7 @@ func (h *PublicHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		"signal": map[string]interface{}{
 			"rsrp": status.RSRP,
 			"rsrq": status.RSRQ,
-			"sinr": status.SINR,
+			"sinr": sinrVal,
 		},
 	})
 }

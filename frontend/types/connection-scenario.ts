@@ -42,7 +42,8 @@ export const NETWORK_MODE_OPTIONS = [
  * honest "the modem said `LTE:NR5G:NBIOT` and we have no word for it", where
  * the old fallback silently rendered the same raw token as if it were a label.
  */
-export function modeValueToLabelKey(atValue: string): string | null {
+export function modeValueToLabelKey(atValue?: string | null): string | null {
+  if (!atValue) return null;
   return NETWORK_MODE_OPTIONS.find((o) => o.value === atValue)?.labelKey ?? null;
 }
 
@@ -66,7 +67,8 @@ const OPTIMIZATION_LABEL_KEY: Record<string, string> = {
  * A stored `optimization` value → its i18n key, or `null` when the user typed
  * their own word and the caller should print it unchanged.
  */
-export function optimizationLabelKey(value: string): string | null {
+export function optimizationLabelKey(value?: string | null): string | null {
+  if (!value) return null;
   return OPTIMIZATION_LABEL_KEY[value.trim()] ?? null;
 }
 
@@ -79,7 +81,7 @@ export function optimizationLabelKey(value: string): string | null {
  * "Auto" in English and this module has no way to say it in Indonesian, so the
  * caller supplies it — see the module note above.
  */
-export function bandsToDisplay(colonDelimited: string): string | null {
+export function bandsToDisplay(colonDelimited?: string | null): string | null {
   if (!colonDelimited) return null;
   return colonDelimited.split(":").join(", ");
 }
@@ -95,7 +97,7 @@ export function inputToBands(commaInput: string): string {
 }
 
 /** Colon-delimited storage → comma-separated input ("1:3:7" → "1, 3, 7") */
-export function bandsToInput(colonDelimited: string): string {
+export function bandsToInput(colonDelimited?: string | null): string {
   if (!colonDelimited) return "";
   return colonDelimited.split(":").join(", ");
 }

@@ -41,6 +41,91 @@ import type {
 // locking) keep fetching for themselves, unchanged.
 // =============================================================================
 
+const DEFAULT_BINDING: ProfileScenarioBinding = {
+  default: "balanced",
+  schedule: { enabled: false, blocks: [] },
+};
+
+function normalizeScenarioBinding(raw: unknown, fallbackId?: string | null): ProfileScenarioBinding {
+  if (!raw || typeof raw !== "object") {
+    return {
+      default: (fallbackId && fallbackId.trim()) || DEFAULT_BINDING.default,
+      schedule: { enabled: false, blocks: [] },
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const sched = (obj.schedule && typeof obj.schedule === "object"
+    ? obj.schedule
+    : {}) as Record<string, unknown>;
+  const rawBlocks = Array.isArray(sched.blocks) ? sched.blocks : [];
+  const blocks = rawBlocks.map((b) => {
+    const blk = (b && typeof b === "object" ? b : {}) as Record<string, unknown>;
+    return {
+      start: String(blk.start ?? blk.start_time ?? "00:00"),
+      end: String(blk.end ?? blk.end_time ?? "00:00"),
+      days: Array.isArray(blk.days) ? (blk.days as ProfileScenarioBinding["schedule"]["blocks"][number]["days"]) : undefined,
+      scenario: String(blk.scenario ?? blk.scenario_id ?? "balanced"),
+    };
+  });
+  return {
+    default: String(obj.default || fallbackId || "balanced"),
+    schedule: {
+      enabled: Boolean(sched.enabled),
+      blocks,
+    },
+  };
+}
+
+function normalizeProfileSummary(raw: unknown): ProfileSummary {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    id: String(r.id ?? ""),
+    name: String(r.name ?? ""),
+    mno: String(r.mno ?? ""),
+    sim_iccid: String(r.sim_iccid ?? r.iccid ?? ""),
+    created_at: Number(r.created_at ?? 0),
+    updated_at: Number(r.updated_at ?? 0),
+    scenario: normalizeScenarioBinding(r.scenario),
+  };
+}
+
+function normalizeSimProfile(raw: unknown): SimProfile {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const rawSettings = (r.settings && typeof r.settings === "object"
+    ? r.settings
+    : {}) as Record<string, unknown>;
+  const rawApn = rawSettings.apn;
+  const apnObj =
+    rawApn && typeof rawApn === "object"
+      ? {
+          cid: Number((rawApn as Record<string, unknown>).cid ?? rawSettings.cid ?? 1) || 1,
+          name: String((rawApn as Record<string, unknown>).name ?? ""),
+          pdp_type: (String((rawApn as Record<string, unknown>).pdp_type ?? rawSettings.pdp_type ?? "IPV4V6").toUpperCase() as SimProfile["settings"]["apn"]["pdp_type"]),
+        }
+      : {
+          cid: Number(rawSettings.cid ?? 1) || 1,
+          name: typeof rawApn === "string" ? rawApn : String(r.apn_name ?? ""),
+          pdp_type: (String(rawSettings.pdp_type ?? r.pdp_type ?? "IPV4V6").toUpperCase() as SimProfile["settings"]["apn"]["pdp_type"]),
+        };
+  const scenarioId = rawSettings.scenario_id != null ? String(rawSettings.scenario_id) : null;
+  return {
+    id: String(r.id ?? ""),
+    name: String(r.name ?? ""),
+    mno: String(r.mno ?? ""),
+    sim_iccid: String(r.sim_iccid ?? r.iccid ?? ""),
+    created_at: Number(r.created_at ?? 0),
+    updated_at: Number(r.updated_at ?? 0),
+    settings: {
+      apn: apnObj,
+      imei: String(rawSettings.imei ?? ""),
+      ttl: Number(rawSettings.ttl ?? 0) || 0,
+      hl: Number(rawSettings.hl ?? 0) || 0,
+      scenario_id: scenarioId,
+    },
+    scenario: normalizeScenarioBinding(r.scenario, scenarioId),
+  };
+}
+
 const CGI_BASE = "/cgi-bin/quecmanager/profiles";
 
 // =============================================================================
@@ -229,7 +314,7 @@ function useSimProfilesInternal({
       const data: ProfileListResponse = await resp.json();
       if (!mountedRef.current) return;
 
-      setProfiles(data.profiles || []);
+      setProfiles((data.profiles || []).map(normalizeProfileSummary));
       setActiveProfileId(data.active_profile_id || null);
       setError(null);
     } catch (err) {
@@ -489,7 +574,7 @@ function useSimProfilesInternal({
           return null;
         }
 
-        return data as SimProfile;
+        return normalizeSimProfile(data);
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Failed to load profile";
