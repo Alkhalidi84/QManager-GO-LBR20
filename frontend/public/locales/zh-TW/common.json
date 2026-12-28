@@ -1547,7 +1547,7 @@
     },
     "qmanager": {
       "title": "QManager-GO LBR20 Edition",
-      "note": "QManager-GO LBR20 Edition — Custom build & Cyber-Obsidian UI by Alkhalidi (@Alkhalidi84), engineered for Netgear Orbi LBR20 & Quectel EG18-EA on ImmortalWrt 24.10.",
+      "note": "QManager-GO LBR20 Edition — Custom build & Cyber-Obsidian UI by Alkhalidi (@Alkhalidi84), engineered for Netgear Orbi LBR20 & Quectel EG18-EA on ImmortalWrt.",
       "copyright": "© {{year}} Alkhalidi · QManager-GO LBR20 Edition.",
       "repository": "GitHub 儲存庫",
       "release_notes": "版本資訊",

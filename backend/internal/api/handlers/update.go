@@ -23,17 +23,17 @@ import (
 )
 
 const (
-	CurrentQManagerVersion = "1.3.22"
+	CurrentQManagerVersion = "1.3.23"
 	DefaultGitHubRepo      = "Alkhalidi84/QManager-GO-LBR20"
 	DefaultUpdateLockFile  = "/tmp/qmanager_update.lock"
 	DefaultUpdateDir       = "/tmp/qmanager_update"
 	DefaultBinaryPath      = "/usr/bin/qmanager-core"
 )
 
-const DefaultInitialChangelog = `### QManager-GO LBR20 Edition v1.2.1 (Cyber-Obsidian)
-- **Local Package Updater**: Upload .ipk, .zip, or .tar.gz packages directly from the UI to upgrade QManager via opkg without rebooting the router.
-- **Native ImmortalWrt Tailscale**: Full opkg + procd init.d integration for Netgear Orbi LBR20.
-- **LTE-A Cat 18 Optimization**: 4G-only mode cleanup for Quectel EG18-EA, 3CA carrier aggregation dashboard, and CoreTunnel-matched Cyber-Obsidian UI.`
+const DefaultInitialChangelog = `### QManager-GO LBR20 Edition (Cyber-Obsidian)
+- **Local opkg Updater**: Upload compiled .ipk, .zip, or .tar.gz builds directly from the UI and restart only QManager without rebooting the router.
+- **LBR20 & EG18-EA Native Integration**: 4G LTE-A Cat 18 diagnostics, 3CA carrier aggregation, OpenWrt UCI timezone/network sync, and native Tailscale VPN.
+- **Instant Telemetry & Monitoring**: Latency/packet-loss probes, Watchdog recovery, Telegram bot alerts, and Cyber-Obsidian UI.`
 
 // UpdateSettings holds update preferences.
 type UpdateSettings struct {
@@ -101,6 +101,7 @@ type UpdateHandler struct {
 	downloadMu   sync.Mutex
 	currentDown  *DownloadState
 	activeCancel context.CancelFunc
+	lastRelease  *GitHubRelease
 }
 
 // NewUpdateHandler creates a new UpdateHandler.
@@ -167,8 +168,21 @@ func (h *UpdateHandler) CheckUpdate(w http.ResponseWriter, r *http.Request) {
 	includePrerelease := cfg.Update.IncludePrerelease == 1
 	currentVer := h.GetCurrentVersion()
 
-	// Check GitHub releases
-	rel, err := h.fetchLatestRelease(r.Context(), includePrerelease)
+	// Only query GitHub API on explicit user request (?check=1 or ?action=check) so page loads stay instant
+	var rel *GitHubRelease
+	var err error
+	if r.URL.Query().Get("check") == "1" || action == "check" {
+		rel, err = h.fetchLatestRelease(r.Context(), includePrerelease)
+		if err == nil && rel != nil {
+			h.downloadMu.Lock()
+			h.lastRelease = rel
+			h.downloadMu.Unlock()
+		}
+	} else {
+		h.downloadMu.Lock()
+		rel = h.lastRelease
+		h.downloadMu.Unlock()
+	}
 
 	settings := UpdateSettings{
 		AutoUpdateEnabled: cfg.Update.AutoUpdateEnabled == 1,
@@ -281,6 +295,19 @@ func (h *UpdateHandler) HandleUpdateAction(w http.ResponseWriter, r *http.Reques
 	case "cancel_download":
 		h.cancelActiveDownload()
 		Success(w, map[string]interface{}{"success": true, "message": "Download cancelled"})
+	case "restart_service":
+		if !isRunningUnderGoTest() {
+			cmd := exec.Command("/bin/sh", "-c", "sleep 1; /etc/init.d/qmanager restart >/dev/null 2>&1")
+			cmd.Stdin = nil
+			cmd.Stdout = nil
+			cmd.Stderr = nil
+			detachProcess(cmd)
+			if err := cmd.Start(); err != nil {
+				Error(w, http.StatusInternalServerError, "Failed to restart QManager service: "+err.Error())
+				return
+			}
+		}
+		Success(w, map[string]interface{}{"success": true, "message": "Restarting QManager service..."})
 	case "reboot_ack":
 		Success(w, map[string]interface{}{"success": true, "message": "Reboot acknowledged"})
 	default:

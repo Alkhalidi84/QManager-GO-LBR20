@@ -94,13 +94,18 @@ const AlertsComponent = () => {
   const lastAlert =
     log.isLoading || activityUnreadable ? undefined : newestDelivery(log.entries);
 
+  const refreshActivity = React.useCallback(() => {
+    log.refresh();
+    refresh();
+  }, [log, refresh]);
+
   const logCard = (
     <AlertsLogCard
       entries={log.entries}
       isLoading={log.isLoading}
       isRefreshing={log.isRefreshing}
       error={log.error}
-      onRefresh={log.refresh}
+      onRefresh={refreshActivity}
       reboots={state?.reboots ?? []}
     />
   );

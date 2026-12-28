@@ -5,6 +5,7 @@ import {
   CheckCircle2Icon,
   FileArchiveIcon,
   Loader2Icon,
+  TerminalIcon,
   UploadCloudIcon,
   AlertTriangleIcon,
 } from "lucide-react";
@@ -45,6 +46,31 @@ export function LocalUploadCard(): React.JSX.Element {
   const [phase, setPhase] = React.useState<UploadPhase>("idle");
   const [statusMessage, setStatusMessage] = React.useState<string>("");
   const [installedPkg, setInstalledPkg] = React.useState<string>("");
+  const [lastLog, setLastLog] = React.useState<string>("");
+  const [lastLogStatus, setLastLogStatus] = React.useState<string>("");
+  const [showLog, setShowLog] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/cgi-bin/quecmanager/system/update_upload.sh", {
+      cache: "no-store",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (typeof data.log === "string" && data.log.trim()) {
+          setLastLog(data.log.trim());
+        }
+        if (typeof data.status === "string" && data.status.trim()) {
+          setLastLogStatus(data.status.trim());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleFile = (file: File | null) => {
     if (!file) return;
@@ -69,7 +95,6 @@ export function LocalUploadCard(): React.JSX.Element {
     const start = Date.now();
     const maxWaitMs = 60000;
     let sawRestart = false;
-    // Wait 3s for detached opkg script to begin installing
     await new Promise((r) => setTimeout(r, 3000));
     while (Date.now() - start < maxWaitMs) {
       try {
@@ -80,8 +105,15 @@ export function LocalUploadCard(): React.JSX.Element {
         if (res.ok) {
           const st = await res.json().catch(() => ({}));
           const status = String(st.status || "");
+          if (typeof st.log === "string" && st.log.trim()) {
+            setLastLog(st.log.trim());
+          }
+          if (status) {
+            setLastLogStatus(status);
+          }
           if (status.startsWith("failed:")) {
             setPhase("error");
+            setShowLog(true);
             setStatusMessage(
               st.log
                 ? `opkg install failed: ${String(st.log).slice(-280)}`
@@ -105,7 +137,6 @@ export function LocalUploadCard(): React.JSX.Element {
           }
         }
       } catch {
-        // Service is restarting right now
         sawRestart = true;
         setStatusMessage("Restarting QManager service...");
       }
@@ -267,31 +298,57 @@ export function LocalUploadCard(): React.JSX.Element {
               ) : (
                 <Loader2Icon className="size-4 shrink-0 animate-spin" aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1">{statusMessage}</span>
-              {installedPkg && phase === "restarting" ? (
-                <span className="font-mono text-[11px] opacity-85">{installedPkg}</span>
-              ) : null}
+              <span>
+                {statusMessage}
+                {installedPkg && phase === "done" ? ` (${installedPkg})` : ""}
+              </span>
             </div>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-on-surface-variant">
-              Internet connection and router uptime remain uninterrupted during installation.
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs text-on-surface-variant">
+                Internet connection and router uptime remain uninterrupted during installation.
+              </p>
+              {lastLog ? (
+                <button
+                  type="button"
+                  onClick={() => setShowLog((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-surface-container px-2.5 py-1 text-[11px] font-medium text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-foreground"
+                >
+                  <TerminalIcon className="size-3" aria-hidden="true" />
+                  {showLog ? "Hide opkg log" : "Last opkg log"}
+                  {lastLogStatus ? ` (${lastLogStatus})` : ""}
+                </button>
+              ) : null}
+            </div>
             <Button
               type="button"
+              onClick={handleInstall}
               disabled={!selectedFile || busy}
-              onClick={() => void handleInstall()}
-              className={PILL_ACTION}
+              className={cn(
+                PILL_ACTION,
+                "bg-gradient-to-r from-[#3B82F6] to-[#7C3AED] text-white shadow-[0_0_16px_rgba(124,58,237,0.35)] hover:opacity-95 disabled:opacity-45",
+              )}
             >
               {busy ? (
                 <Loader2Icon className={cn(PILL_GLYPH, "animate-spin")} aria-hidden="true" />
               ) : (
                 <UploadCloudIcon className={PILL_GLYPH} aria-hidden="true" />
               )}
-              {busy ? "Installing..." : "Upload & Install Package"}
+              {phase === "uploading"
+                ? "Uploading..."
+                : phase === "restarting"
+                  ? "Installing..."
+                  : "Upload & Install Package"}
             </Button>
           </div>
+
+          {showLog && lastLog ? (
+            <pre className="max-h-48 overflow-auto rounded-tile border border-white/10 bg-[#080C14] p-3 font-mono text-[11px] leading-relaxed text-[#CBD5E1] whitespace-pre-wrap">
+              {lastLog}
+            </pre>
+          ) : null}
         </CardContent>
       </Card>
     </motion.div>

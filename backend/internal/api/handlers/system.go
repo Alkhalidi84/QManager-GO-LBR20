@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"qmanager/internal/config"
@@ -190,40 +191,87 @@ func parsePosixTZ(tz string) (string, string) {
 	return abbr, fmt.Sprintf("%s%02d00", sign, realOffset)
 }
 
-func fetchPublicIPs() (string, string) {
-	if time.Since(lastPublicIPTime) < 30*time.Second && (cachedPublicIPv4 != "" || cachedPublicIPv6 != "") {
-		return cachedPublicIPv4, cachedPublicIPv6
-	}
+var (
+	publicIPMu         sync.Mutex
+	publicIPRefreshing bool
+)
 
+func refreshPublicIPsSync() {
 	client := &http.Client{
-		Timeout: 2 * time.Second,
+		Timeout: 1500 * time.Millisecond,
 	}
+	var ip4, ip6 string
+	var wg sync.WaitGroup
+	wg.Add(2)
 
-	// Try IPv4
-	if resp4, err := client.Get("https://api.ipify.org"); err == nil {
-		defer resp4.Body.Close()
-		if resp4.StatusCode == http.StatusOK {
-			body, _ := io.ReadAll(io.LimitReader(resp4.Body, 128))
-			if ip := strings.TrimSpace(string(body)); ip != "" {
-				cachedPublicIPv4 = ip
+	go func() {
+		defer wg.Done()
+		if resp4, err := client.Get("https://api.ipify.org"); err == nil {
+			defer resp4.Body.Close()
+			if resp4.StatusCode == http.StatusOK {
+				body, _ := io.ReadAll(io.LimitReader(resp4.Body, 128))
+				if ip := strings.TrimSpace(string(body)); ip != "" {
+					ip4 = ip
+				}
 			}
 		}
-	}
+	}()
 
-	// Try IPv6
-	if resp6, err := client.Get("https://api64.ipify.org"); err == nil {
-		defer resp6.Body.Close()
-		if resp6.StatusCode == http.StatusOK {
-			body, _ := io.ReadAll(io.LimitReader(resp6.Body, 128))
-			ip := strings.TrimSpace(string(body))
-			if strings.Contains(ip, ":") {
-				cachedPublicIPv6 = ip
+	go func() {
+		defer wg.Done()
+		if resp6, err := client.Get("https://api64.ipify.org"); err == nil {
+			defer resp6.Body.Close()
+			if resp6.StatusCode == http.StatusOK {
+				body, _ := io.ReadAll(io.LimitReader(resp6.Body, 128))
+				ip := strings.TrimSpace(string(body))
+				if strings.Contains(ip, ":") {
+					ip6 = ip
+				}
 			}
 		}
-	}
+	}()
 
+	wg.Wait()
+
+	publicIPMu.Lock()
+	if ip4 != "" {
+		cachedPublicIPv4 = ip4
+	}
+	if ip6 != "" {
+		cachedPublicIPv6 = ip6
+	}
 	lastPublicIPTime = time.Now()
-	return cachedPublicIPv4, cachedPublicIPv6
+	publicIPRefreshing = false
+	publicIPMu.Unlock()
+}
+
+func fetchPublicIPs() (string, string) {
+	publicIPMu.Lock()
+	hasAttempted := !lastPublicIPTime.IsZero()
+	fresh := time.Since(lastPublicIPTime) < 5*time.Minute
+	ip4, ip6 := cachedPublicIPv4, cachedPublicIPv6
+	if hasAttempted {
+		if !fresh && !publicIPRefreshing && !isRunningUnderGoTest() {
+			publicIPRefreshing = true
+			go refreshPublicIPsSync()
+		}
+		publicIPMu.Unlock()
+		return ip4, ip6
+	}
+	if isRunningUnderGoTest() {
+		lastPublicIPTime = time.Now()
+		publicIPMu.Unlock()
+		return ip4, ip6
+	}
+	publicIPRefreshing = true
+	publicIPMu.Unlock()
+
+	refreshPublicIPsSync()
+
+	publicIPMu.Lock()
+	ip4, ip6 = cachedPublicIPv4, cachedPublicIPv6
+	publicIPMu.Unlock()
+	return ip4, ip6
 }
 
 // GetConfig returns complete active config.
