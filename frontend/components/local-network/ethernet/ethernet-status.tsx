@@ -4,78 +4,62 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { RefreshCcwIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, EthernetPortIcon, RefreshCcwIcon } from "lucide-react";
 
 import { authFetch } from "@/lib/auth-fetch";
 import { Button } from "@/components/ui/button";
 import { useSaveFlash } from "@/components/ui/save-button";
 import { staggerContainer, staggerItem } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 import { LinkStateStrip } from "./link-state-strip";
 import { SpeedLimitCard } from "./speed-limit-card";
 import { PAGE_ROOT, PILL_ACTION } from "./shapes";
-import type { EthernetStatus } from "./types";
-
-// =============================================================================
-// Ethernet Status — page shell
-// =============================================================================
-// The shell owns ALL the data (fetch, 10s poll, speed-limit apply with its
-// confirm-poll) and renders the page: a header with a Refresh pill, then a
-// `staggerContainer` cascade over one live band and one write card.
-//
-// -----------------------------------------------------------------------------
-// A FAILED REFRESH IS NOW REPORTED. IT USED TO BE SWALLOWED.
-// -----------------------------------------------------------------------------
-// The retired shell gated its error state on `!hasDataRef.current` — "only
-// surface errors when we have no data to show". After ONE successful load that
-// condition can never be true again, so a dead 10s poll and a healthy one
-// rendered identically, forever: four confident figures, frozen, with nothing on
-// screen saying so.
-//
-// The flag is now `pollFailed`, set on every failure and cleared on every
-// success, and the two states it distinguishes are different things:
-//
-//   pollFailed && status !== null   the figures are STALE. They are held (they
-//                                   are still the last thing the modem
-//                                   confirmed), the band shows its warning chip,
-//                                   and the write control is held with a
-//                                   sentence saying why.
-//   pollFailed && status === null   nothing was ever read. The band renders one
-//                                   spanning notice instead of four tiles.
-//
-// -----------------------------------------------------------------------------
-// THE POLL STANDS DOWN DURING AN APPLY
-// -----------------------------------------------------------------------------
-// Applying a speed limit deliberately drops the link for ~8s, so the background
-// poll would fail during a window we CAUSED and raise "Not responding" over a
-// working device. The interval skips while a write is in flight; the apply's own
-// confirm-poll is what watches the link come back, and the consequence line
-// under the control already says what is happening.
-//
-// The backend contract is otherwise unchanged: the CGI accepts one write
-// (`speed_limit`) and returns `disconnect_window_seconds` so the UI can wait out
-// the PHY bounce before confirming the new speed. It gained one READ-ONLY field
-// on 2026-08-31 — `interface_present` — so the UI can tell "no cable" from "no
-// controller"; a missing value means true.
-// =============================================================================
+import type { EthernetPortStatus, EthernetStatus } from "./types";
 
 const CGI_ENDPOINT = "/cgi-bin/quecmanager/network/ethernet.sh";
 const K = "ethernet";
+
+function formatTrafficBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let val = bytes;
+  let idx = 0;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx++;
+  }
+  return `${val >= 100 || idx === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[idx]}`;
+}
+
+function formatPortSpeedShort(port: EthernetPortStatus): string {
+  if (!port.link_up) return "Disconnected";
+  const rate =
+    port.speed_mbps >= 1000
+      ? `${port.speed_mbps / 1000} Gbps`
+      : port.speed_mbps > 0
+        ? `${port.speed_mbps} Mbps`
+        : "Connected";
+  const dup =
+    port.duplex && port.duplex !== "unknown"
+      ? ` · ${port.duplex.charAt(0).toUpperCase() + port.duplex.slice(1)}`
+      : "";
+  return `${rate}${dup}`;
+}
 
 const EthernetStatusComponent = () => {
   const { t } = useTranslation("common");
 
   const [status, setStatus] = useState<EthernetStatus | null>(null);
+  const [selectedIface, setSelectedIface] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [pollFailed, setPollFailed] = useState(false);
   const { saved, markSaved } = useSaveFlash();
 
   const mountedRef = useRef(true);
-  // Read by the interval, which closes over its first render. A state value
-  // would be stale there; the ref is what makes the stand-down actually stand
-  // down.
   const savingRef = useRef(false);
+  const selectedIfaceRef = useRef("");
 
   useEffect(() => {
     mountedRef.current = true;
@@ -84,46 +68,64 @@ const EthernetStatusComponent = () => {
     };
   }, []);
 
+  const buildEndpoint = useCallback((iface?: string) => {
+    const target = iface ?? selectedIfaceRef.current;
+    return target ? `${CGI_ENDPOINT}?interface=${encodeURIComponent(target)}` : CGI_ENDPOINT;
+  }, []);
+
   // ---------------------------------------------------------------------------
   // Fetch ethernet status
   // ---------------------------------------------------------------------------
-  const fetchStatus = useCallback(async (silent = false) => {
-    // A background poll during an apply would fail on a link WE dropped.
-    if (silent && savingRef.current) return;
-    if (!silent) setIsLoading(true);
+  const fetchStatus = useCallback(
+    async (silent = false, ifaceOverride?: string) => {
+      if (silent && savingRef.current) return;
+      if (!silent) setIsLoading(true);
 
-    try {
-      const resp = await authFetch(CGI_ENDPOINT);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      try {
+        const resp = await authFetch(buildEndpoint(ifaceOverride));
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
-      const data = await resp.json();
-      if (!mountedRef.current) return;
+        const data = await resp.json();
+        if (!mountedRef.current) return;
 
-      // `success: false` is a read that did not happen, not a read that found
-      // nothing. Falling through to the finally block would have cleared the
-      // loading flag and left the page on a permanent skeleton.
-      if (!data.success) throw new Error("unsuccessful response");
+        if (!data.success) throw new Error("unsuccessful response");
 
-      setPollFailed(false);
-      setStatus({
-        link_status: data.link_status,
-        speed: data.speed,
-        duplex: data.duplex,
-        auto_negotiation: data.auto_negotiation,
-        speed_limit: data.speed_limit,
-        supports_2500: data.supports_2500,
-        interface_present: data.interface_present,
-      });
-    } catch {
-      if (mountedRef.current) {
-        setPollFailed(true);
+        if (data.interface) {
+          selectedIfaceRef.current = data.interface;
+          setSelectedIface(data.interface);
+        }
+
+        setPollFailed(false);
+        setStatus({
+          interface: data.interface,
+          label: data.label,
+          link_status: data.link_status,
+          speed: data.speed,
+          duplex: data.duplex,
+          auto_negotiation: data.auto_negotiation,
+          speed_limit: data.speed_limit,
+          supports_2500: data.supports_2500,
+          interface_present: data.interface_present,
+          mtu: data.mtu,
+          rx_bytes: data.rx_bytes,
+          tx_bytes: data.tx_bytes,
+          rx_errors: data.rx_errors,
+          tx_errors: data.tx_errors,
+          is_dsa_switch: data.is_dsa_switch,
+          ports: Array.isArray(data.ports) ? data.ports : undefined,
+        });
+      } catch {
+        if (mountedRef.current) {
+          setPollFailed(true);
+        }
+      } finally {
+        if (mountedRef.current && !silent) {
+          setIsLoading(false);
+        }
       }
-    } finally {
-      if (mountedRef.current && !silent) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
+    },
+    [buildEndpoint],
+  );
 
   useEffect(() => {
     fetchStatus();
@@ -135,20 +137,46 @@ const EthernetStatusComponent = () => {
     return () => clearInterval(interval);
   }, [fetchStatus]);
 
+  const handleSelectPort = (port: EthernetPortStatus) => {
+    if (isSaving || port.interface === selectedIfaceRef.current) return;
+    selectedIfaceRef.current = port.interface;
+    setSelectedIface(port.interface);
+    setStatus((prev) =>
+      prev
+        ? {
+            ...prev,
+            interface: port.interface,
+            label: port.label,
+            link_status: port.link_status,
+            speed: port.speed,
+            duplex: port.duplex,
+            auto_negotiation: port.auto_negotiation,
+            speed_limit: port.speed_limit,
+            supports_2500: port.supports_2500,
+            interface_present: port.interface_present,
+            mtu: port.mtu,
+            rx_bytes: port.rx_bytes,
+            tx_bytes: port.tx_bytes,
+            rx_errors: port.rx_errors,
+            tx_errors: port.tx_errors,
+          }
+        : prev,
+    );
+    void fetchStatus(true, port.interface);
+  };
+
   // ---------------------------------------------------------------------------
   // Set link speed limit
   // ---------------------------------------------------------------------------
   const handleSpeedChange = async (value: string) => {
+    const targetIface = selectedIfaceRef.current || status?.interface || "";
     setIsSaving(true);
     savingRef.current = true;
-    // Optimistic update so the dropdown shows the requested value during PHY bounce.
     setStatus((prev) => (prev ? { ...prev, speed_limit: value } : prev));
 
     const MAX_POLLS = 6;
     const POLL_INTERVAL_MS = 1500;
 
-    // Polls until the link comes back up at the requested speed, or gives up.
-    // Returns true if confirmed, false if exhausted.
     const confirmSpeedChange = async (
       requestedValue: string,
       windowSec: number,
@@ -158,18 +186,17 @@ const EthernetStatusComponent = () => {
       for (let i = 0; i < MAX_POLLS; i++) {
         if (!mountedRef.current) return false;
         try {
-          const pollResp = await authFetch(CGI_ENDPOINT);
+          const pollResp = await authFetch(buildEndpoint(targetIface));
           if (pollResp.ok) {
             const pollData = await pollResp.json();
             if (!mountedRef.current) return false;
             if (
               pollData.success === true &&
-              pollData.speed_limit === requestedValue &&
-              pollData.link_status === "up" &&
-              pollData.speed &&
-              pollData.speed !== "Unknown"
+              pollData.speed_limit === requestedValue
             ) {
               setStatus({
+                interface: pollData.interface,
+                label: pollData.label,
                 link_status: pollData.link_status,
                 speed: pollData.speed,
                 duplex: pollData.duplex,
@@ -177,6 +204,13 @@ const EthernetStatusComponent = () => {
                 speed_limit: pollData.speed_limit,
                 supports_2500: pollData.supports_2500,
                 interface_present: pollData.interface_present,
+                mtu: pollData.mtu,
+                rx_bytes: pollData.rx_bytes,
+                tx_bytes: pollData.tx_bytes,
+                rx_errors: pollData.rx_errors,
+                tx_errors: pollData.tx_errors,
+                is_dsa_switch: pollData.is_dsa_switch,
+                ports: Array.isArray(pollData.ports) ? pollData.ports : undefined,
               });
               setPollFailed(false);
               return true;
@@ -190,9 +224,7 @@ const EthernetStatusComponent = () => {
         }
       }
 
-      // Exhausted — re-sync to whatever the modem currently reports. This runs
-      // BEFORE savingRef is cleared, so it goes through the non-silent path.
-      if (mountedRef.current) await fetchStatus();
+      if (mountedRef.current) await fetchStatus(false, targetIface);
       return false;
     };
 
@@ -200,46 +232,36 @@ const EthernetStatusComponent = () => {
       const resp = await authFetch(CGI_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ speed_limit: value }),
+        body: JSON.stringify({
+          interface: targetIface || undefined,
+          speed_limit: value,
+        }),
       });
 
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-
-      const data = await resp.json();
+      const data = await resp.json().catch(() => ({}));
       if (!mountedRef.current) return;
 
-      if (data.success) {
-        // Backend reports how long the PHY link bounce takes. Fall back to
-        // 8 s if the field is missing (older builds / non-ethtool paths).
-        const windowSec =
-          typeof data.disconnect_window_seconds === "number"
-            ? data.disconnect_window_seconds
-            : 8;
+      if (!resp.ok || !data.success) {
+        toast.error(data.error || data.detail || t(`${K}.settings.toast_error`));
+        await fetchStatus(true, targetIface);
+        return;
+      }
 
-        const confirmed = await confirmSpeedChange(value, windowSec);
+      const windowSec =
+        typeof data.disconnect_window_seconds === "number"
+          ? data.disconnect_window_seconds
+          : 8;
 
-        // markSaved() must fire after the confirm-poll resolves, in the same
-        // synchronous continuation as the finally block's setIsSaving(false)
-        // below — otherwise isSaving stays true (and wins the render ternary
-        // over saved) for the whole ~8s poll window. See issue #10.
-        //
-        // An exhausted poll is NOT a save: the link never came back at the
-        // requested speed, so claiming "updated" would be the interface lying
-        // about what the device is doing (State-Honesty Rule). The catch path
-        // below says the same thing in the same words.
-        if (!mountedRef.current) return;
-        if (confirmed) {
-          markSaved();
-          toast.success(t(`${K}.settings.toast_success`));
-        } else {
-          toast.error(t(`${K}.settings.toast_confirm_error`));
-        }
+      const confirmed = await confirmSpeedChange(value, windowSec);
+      if (!mountedRef.current) return;
+
+      if (confirmed) {
+        markSaved();
+        toast.success(t(`${K}.settings.toast_success`));
       } else {
-        toast.error(data.detail || t(`${K}.settings.toast_error`));
+        toast.error(t(`${K}.settings.toast_confirm_error`));
       }
     } catch {
-      // Network error during POST likely means the PHY bounced mid-request.
-      // Confirm silently rather than showing a false-negative error.
       if (mountedRef.current) {
         const confirmed = await confirmSpeedChange(value, 8);
         if (confirmed) {
@@ -257,12 +279,9 @@ const EthernetStatusComponent = () => {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
-  // The cascade root declares `initial`/`animate` once. The band and the card
-  // are `staggerItem` children and must NOT declare their own, or they detach
-  // from the parent's clock.
+  const ports = status?.ports ?? [];
+  const activeIface = selectedIface || status?.interface || "";
+
   return (
     <motion.div
       className={PAGE_ROOT}
@@ -275,9 +294,18 @@ const EthernetStatusComponent = () => {
       <motion.div variants={staggerItem}>
         <div className="flex flex-col gap-5 @3xl/main:flex-row @3xl/main:items-end">
           <div className="flex max-w-[41rem] flex-col gap-1.5">
-            <h1 className="text-3xl font-bold tracking-[-0.02em]">
-              {t(`${K}.page.title`)}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-3xl font-bold tracking-[-0.02em]">
+                {t(`${K}.page.title`)}
+              </h1>
+              {ports.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-violet-300">
+                  {status?.is_dsa_switch
+                    ? `DSA Switch · ${ports.length} Ports`
+                    : (status?.label || activeIface.toUpperCase())}
+                </span>
+              ) : null}
+            </div>
             <p className="text-on-surface-variant text-sm leading-relaxed text-pretty">
               {t(`${K}.page.description`)}
             </p>
@@ -298,6 +326,86 @@ const EthernetStatusComponent = () => {
         </div>
       </motion.div>
 
+      {ports.length > 1 ? (
+        <motion.div variants={staggerItem}>
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Physical Ethernet Ports
+            </span>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {ports.map((port) => {
+                const isSelected = port.interface === activeIface;
+                return (
+                  <button
+                    key={port.interface}
+                    type="button"
+                    onClick={() => handleSelectPort(port)}
+                    disabled={isSaving}
+                    className={cn(
+                      "group relative flex items-center justify-between gap-3 rounded-xl border bg-[#0b101d]/85 px-4 py-3 text-left transition-all",
+                      "border-l-[3px]",
+                      port.link_up
+                        ? "border-l-emerald-400"
+                        : "border-l-slate-500/60",
+                      isSelected
+                        ? "border-violet-400/50 bg-[#131a2e]/95 shadow-[0_0_20px_-6px_rgba(124,58,237,0.45)]"
+                        : "border-white/10 hover:border-white/20 hover:bg-[#101729]/90",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl border",
+                          port.link_up
+                            ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                            : "border-white/10 bg-white/5 text-muted-foreground",
+                        )}
+                      >
+                        <EthernetPortIcon className="size-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">
+                            {port.label}
+                          </span>
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {port.interface}
+                          </span>
+                          {isSelected ? (
+                            <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                              Selected
+                            </span>
+                          ) : null}
+                        </div>
+                        <div
+                          className={cn(
+                            "mt-0.5 text-xs font-medium",
+                            port.link_up ? "text-emerald-300" : "text-muted-foreground",
+                          )}
+                        >
+                          {formatPortSpeedShort(port)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1 font-mono text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 text-cyan-300/90">
+                        <ArrowDownIcon className="size-3" aria-hidden="true" />
+                        {formatTrafficBytes(port.rx_bytes)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-violet-300/90">
+                        <ArrowUpIcon className="size-3" aria-hidden="true" />
+                        {formatTrafficBytes(port.tx_bytes)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </motion.div>
+      ) : null}
+
       <motion.div variants={staggerItem}>
         <LinkStateStrip
           status={status}
@@ -308,9 +416,6 @@ const EthernetStatusComponent = () => {
 
       <motion.div variants={staggerItem}>
         <SpeedLimitCard
-          // NOT `?? "auto"`. A defaulted value here would render the modem's
-          // most common setting as a confirmed selection on a page that has
-          // never read the modem.
           speedLimit={status?.speed_limit ?? ""}
           supports2500={status?.supports_2500 ?? false}
           isSaving={isSaving}
@@ -318,6 +423,8 @@ const EthernetStatusComponent = () => {
           hasStatus={status !== null}
           pollFailed={pollFailed}
           interfacePresent={status?.interface_present !== false}
+          interfaceName={status?.interface}
+          interfaceLabel={status?.label}
           onSpeedChange={handleSpeedChange}
         />
       </motion.div>

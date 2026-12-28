@@ -108,6 +108,7 @@ interface FplmnEntry {
   mcc: string;
   mnc: string;
   plmn: string;
+  operator?: string;
 }
 
 interface FplmnResponse {
@@ -339,12 +340,18 @@ export function FPLMNCard() {
                       key={`${entry.index}-${entry.plmn}`}
                       className="flex items-center justify-between rounded-lg border border-white/10 border-l-[3px] border-l-rose-500 bg-black/30 px-3.5 py-2.5"
                     >
-                      <div>
-                        <div className="font-mono text-sm font-semibold text-foreground">
-                          PLMN {entry.plmn}
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-foreground">
+                          {entry.operator ? (
+                            entry.operator
+                          ) : (
+                            <span className="font-mono">PLMN {entry.plmn}</span>
+                          )}
                         </div>
                         <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                          MCC {entry.mcc} · MNC {entry.mnc}
+                          {entry.operator
+                            ? `PLMN ${entry.plmn} · MCC ${entry.mcc} · MNC ${entry.mnc}`
+                            : `MCC ${entry.mcc} · MNC ${entry.mnc}`}
                         </div>
                       </div>
                       <span className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-rose-300">

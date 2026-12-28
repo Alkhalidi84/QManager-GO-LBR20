@@ -146,7 +146,7 @@ function Tile({
       <div className={TILE.TEXT}>
         <span className={EYEBROW}>{eyebrow}</span>
         <span className={VALUE}>{children}</span>
-        <span className={CAPTION}>{caption}</span>
+        <span className={cn(CAPTION, "whitespace-normal leading-snug")}>{caption}</span>
       </div>
     </div>
   );
@@ -296,7 +296,15 @@ export function LinkStateStrip({
       className="flex flex-col gap-2"
     >
       <div className={BAND.HEAD}>
-        <span className={BAND.LABEL}>{t(`${K}.strip.label`)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={BAND.LABEL}>{t(`${K}.strip.label`)}</span>
+          {ready && status?.interface ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-cyan-300">
+              {status.label || status.interface.toUpperCase()} · {status.interface}
+              {status.mtu ? ` · MTU ${status.mtu}` : ""}
+            </span>
+          ) : null}
+        </div>
         {ready && present && pollFailed ? (
           <Badge variant="warning">
             <TriangleAlertIcon className={BAND.GLYPH} aria-hidden="true" />

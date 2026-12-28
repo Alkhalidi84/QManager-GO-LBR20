@@ -104,6 +104,8 @@ export interface SpeedLimitCardProps {
   pollFailed: boolean;
   /** False when the device has no `eth0` at all. There is nothing to configure. */
   interfacePresent: boolean;
+  interfaceName?: string;
+  interfaceLabel?: string;
   onSpeedChange: (value: string) => void;
 }
 
@@ -115,6 +117,8 @@ export function SpeedLimitCard({
   hasStatus,
   pollFailed,
   interfacePresent,
+  interfaceName,
+  interfaceLabel,
   onSpeedChange,
 }: SpeedLimitCardProps) {
   const { t } = useTranslation("common");
@@ -131,9 +135,17 @@ export function SpeedLimitCard({
           : t(`${K}.settings.consequence`);
 
   return (
-    <Card className={CARD_SHELL}>
+    <Card className={cn(CARD_SHELL, "relative overflow-hidden")}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C3AED]/85 via-[#38BDF8]/75 to-[#8B5CF6]/85" />
       <CardHeader className={CARD_PAD}>
-        <CardTitle className={CARD_TITLE}>{t(`${K}.settings.title`)}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className={CARD_TITLE}>{t(`${K}.settings.title`)}</CardTitle>
+          {interfaceName ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-violet-300">
+              Port: {interfaceLabel || interfaceName.toUpperCase()} ({interfaceName})
+            </span>
+          ) : null}
+        </div>
         <CardDescription>{t(`${K}.settings.description`)}</CardDescription>
       </CardHeader>
       <CardContent className={cn(CARD_PAD, "flex flex-col gap-3")}>
@@ -211,7 +223,7 @@ export function SpeedLimitCard({
             mid-sentence would force every locale to keep it at the English word
             position, which is the one thing a translator must be free to move. */}
         <span className={PROVENANCE}>
-          {t(`${K}.settings.provenance`)}{" "}
+          Saved to router:{" "}
           <span className="font-mono">{CONFIG_PATH}</span>
         </span>
       </CardContent>

@@ -6,26 +6,86 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"qmanager/internal/atengine"
 )
 
-// FplmnEntry represents a forbidden PLMN (MCC + MNC).
+// FplmnEntry represents a forbidden PLMN (MCC + MNC) with optional operator name.
 type FplmnEntry struct {
-	Index int    `json:"index"`
-	MCC   string `json:"mcc"`
-	MNC   string `json:"mnc"`
-	PLMN  string `json:"plmn"`
+	Index    int    `json:"index"`
+	MCC      string `json:"mcc"`
+	MNC      string `json:"mnc"`
+	PLMN     string `json:"plmn"`
+	Operator string `json:"operator,omitempty"`
 }
 
 // CellularFplmnHandler handles FPLMN reading and clearing via SIM (AT+CRSM).
 type CellularFplmnHandler struct {
-	engine *atengine.Engine
+	engine     *atengine.Engine
+	copnMu     sync.RWMutex
+	copnMap    map[string]string
+	copnLoaded bool
 }
 
 // NewCellularFplmnHandler creates a new CellularFplmnHandler.
 func NewCellularFplmnHandler(engine *atengine.Engine) *CellularFplmnHandler {
 	return &CellularFplmnHandler{engine: engine}
+}
+
+var copnLineRe = regexp.MustCompile(`\+COPN:\s*"([0-9]+)"\s*,\s*"([^"]+)"`)
+
+// parseCOPNOutput parses AT+COPN lines into a PLMN -> operator name map.
+func parseCOPNOutput(raw string) map[string]string {
+	result := make(map[string]string)
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "+COPN:") {
+			continue
+		}
+		if m := copnLineRe.FindStringSubmatch(line); len(m) == 3 {
+			plmn := strings.TrimSpace(m[1])
+			name := strings.TrimSpace(m[2])
+			if plmn != "" && name != "" {
+				if _, exists := result[plmn]; !exists {
+					result[plmn] = name
+				}
+			}
+		}
+	}
+	return result
+}
+
+// getCOPNMap returns the cached 3GPP operator table from the modem's AT+COPN command.
+// Best-effort and non-fatal so callers still succeed if AT+COPN is unavailable.
+func (h *CellularFplmnHandler) getCOPNMap() map[string]string {
+	h.copnMu.RLock()
+	if h.copnLoaded {
+		cached := h.copnMap
+		h.copnMu.RUnlock()
+		return cached
+	}
+	h.copnMu.RUnlock()
+
+	if h.engine == nil {
+		return nil
+	}
+
+	res, err := h.engine.Exec("AT+COPN")
+	if err != nil || res == nil || !strings.Contains(res.Raw, "+COPN:") {
+		return nil
+	}
+
+	parsed := parseCOPNOutput(res.Raw)
+	if len(parsed) == 0 {
+		return nil
+	}
+
+	h.copnMu.Lock()
+	h.copnMap = parsed
+	h.copnLoaded = true
+	h.copnMu.Unlock()
+	return parsed
 }
 
 // queryFplmnLength queries EF_FPLMN (0x6F7B / 28539) file size safely for both
@@ -71,6 +131,16 @@ func (h *CellularFplmnHandler) GetFPLMN(w http.ResponseWriter, r *http.Request) 
 	entries := ParseFplmnHex(hexData)
 	if entries == nil {
 		entries = []FplmnEntry{}
+	}
+
+	if len(entries) > 0 {
+		if copn := h.getCOPNMap(); len(copn) > 0 {
+			for i := range entries {
+				if name, found := copn[entries[i].PLMN]; found {
+					entries[i].Operator = name
+				}
+			}
+		}
 	}
 
 	hasEntries := len(entries) > 0
