@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	CurrentQManagerVersion = "1.5.6"
+	CurrentQManagerVersion = "1.5.7"
 	DefaultGitHubRepo      = "Alkhalidi84/QManager-GO-LBR20"
 	DefaultUpdateLockFile  = "/tmp/qmanager_update.lock"
 	DefaultUpdateDir       = "/tmp/qmanager_update"

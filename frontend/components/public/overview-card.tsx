@@ -431,7 +431,9 @@ function renderBody({
       ? t("overview.bands.bandwidth", { bandwidth: totalBandwidth })
       : rawBandwidth && rawBandwidth.trim() !== ""
         ? rawBandwidth
-        : t("overview.field.empty");
+        : data.network.type === "WCDMA"
+          ? t("overview.bands.bandwidth", { bandwidth: 5 })
+          : t("overview.field.empty");
 
   const connection = CONNECTION_TILE[connectionLabel];
   const temperature = TEMPERATURE_TILE[temperatureBand(data.temperature)];

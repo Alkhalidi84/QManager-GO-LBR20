@@ -151,9 +151,19 @@ const HomeComponent = () => {
                   is3g: data?.network?.type === "WCDMA" || data?.network?.type === "GSM",
                 }}
                 channelBw={{
-                  bandwidthMhz: primaryLteBwMhz,
+                  bandwidthMhz:
+                    primaryLteBwMhz && primaryLteBwMhz > 0
+                      ? primaryLteBwMhz
+                      : data?.network?.type === "WCDMA"
+                        ? 5
+                        : primaryLteBwMhz,
                   band: data?.lte?.band,
-                  lteCategory: data?.device?.lte_category || "LTE-A Cat 18",
+                  lteCategory:
+                    data?.network?.type === "WCDMA"
+                      ? "3G UMTS"
+                      : data?.network?.type === "GSM"
+                        ? "2G GSM"
+                        : data?.device?.lte_category || "LTE-A Cat 18",
                 }}
                 {...buildSignalRows("lte", data?.lte ?? null, t, data?.network?.type)}
               />
