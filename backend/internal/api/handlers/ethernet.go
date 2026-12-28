@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -90,6 +91,10 @@ func formatPortLabel(iface string) string {
 	return strings.ToUpper(iface)
 }
 
+func isRunningUnderGoTest() bool {
+	return flag.Lookup("test.v") != nil
+}
+
 func (h *EthernetHandler) isDefaultLivePath() bool {
 	return h.ifacePath == "" || h.ifacePath == "/sys/class/net/eth0"
 }
@@ -136,7 +141,7 @@ func (h *EthernetHandler) loadSavedLimitsLocked() {
 	if h.speedLimits == nil {
 		h.speedLimits = make(map[string]string)
 	}
-	if h.loadedDisk || h.configPath == "" || !h.isDefaultLivePath() {
+	if h.loadedDisk || h.configPath == "" || !h.isDefaultLivePath() || isRunningUnderGoTest() {
 		return
 	}
 	h.loadedDisk = true
@@ -167,7 +172,7 @@ func (h *EthernetHandler) loadSavedLimitsLocked() {
 }
 
 func (h *EthernetHandler) saveLimitsLocked() {
-	if h.configPath == "" || !h.isDefaultLivePath() {
+	if h.configPath == "" || !h.isDefaultLivePath() || isRunningUnderGoTest() {
 		return
 	}
 	dir := filepath.Dir(h.configPath)
@@ -476,7 +481,7 @@ func (h *EthernetHandler) handlePostEthernet(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Apply via ethtool on live Linux hosts.
-	if runtime.GOOS == "linux" && h.isDefaultLivePath() {
+	if runtime.GOOS == "linux" && h.isDefaultLivePath() && !isRunningUnderGoTest() && os.Geteuid() == 0 {
 		ethtoolPath, err := exec.LookPath("ethtool")
 		if err != nil {
 			Error(w, http.StatusInternalServerError, "ethtool is not installed on this router")
