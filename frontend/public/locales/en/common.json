@@ -149,7 +149,7 @@
       "toggle": "Can't sign in?",
       "intro": "If you've lost the admin password, you have two recovery paths:",
       "option_reset": "Open an SSH session to the device and run {{command}} to set a new admin password. (Requires SSH access to be enabled.)",
-      "option_backup": "If you saved a .qmbackup file, re-flash the device firmware and restore from it."
+      "option_backup": "Or delete /etc/qmanager/auth.json via SSH and run /etc/init.d/qmanager restart to re-run initial password setup without affecting your router settings."
     },
     "session_expired_title": "Session ended",
     "locked_title": "Too many attempts",

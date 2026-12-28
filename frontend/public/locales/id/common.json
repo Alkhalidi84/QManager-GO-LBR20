@@ -149,7 +149,7 @@
       "toggle": "Tidak bisa masuk?",
       "intro": "Jika Anda kehilangan kata sandi admin, ada dua jalur pemulihan:",
       "option_reset": "Buka sesi SSH ke perangkat dan jalankan {{command}} untuk menetapkan kata sandi admin baru. (Memerlukan akses SSH yang sudah diaktifkan.)",
-      "option_backup": "Jika Anda menyimpan file .qmbackup, flash ulang firmware perangkat lalu pulihkan dari file tersebut."
+      "option_backup": "Or delete /etc/qmanager/auth.json via SSH and run /etc/init.d/qmanager restart to re-run initial password setup without affecting your router settings."
     },
     "session_expired_title": "Sesi berakhir",
     "locked_title": "Terlalu banyak percobaan",

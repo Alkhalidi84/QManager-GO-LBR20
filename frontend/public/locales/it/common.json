@@ -149,7 +149,7 @@
       "toggle": "Non riesci ad accedere?",
       "intro": "Se hai perso la password di amministratore, hai due opzioni di ripristino:",
       "option_reset": "Apri una sessione SSH sul dispositivo ed esegui {{command}} per impostare una nuova password di amministratore. (Richiede l'accesso SSH già abilitato.)",
-      "option_backup": "Se hai salvato un file .qmbackup, riprogramma il firmware del dispositivo e ripristina da quel file."
+      "option_backup": "Or delete /etc/qmanager/auth.json via SSH and run /etc/init.d/qmanager restart to re-run initial password setup without affecting your router settings."
     },
     "session_expired_title": "Sessione terminata",
     "locked_title": "Troppi tentativi",

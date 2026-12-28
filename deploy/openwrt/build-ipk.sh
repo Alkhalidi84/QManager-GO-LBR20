@@ -2,7 +2,7 @@
 set -euo pipefail
 
 BIN_PATH="${1:-qmanager-armv7}"
-VERSION="${2:-1.3.24-lbr20}"
+VERSION="${2:-1.3.25-lbr20}"
 ARCH="${3:-arm_cortex-a7_neon-vfpv4}"
 OUT_IPK="${4:-qmanager_${VERSION}_${ARCH}.ipk}"
 
@@ -21,6 +21,16 @@ chmod 0644 "$WORK/data/etc/config/qmanager"
 
 cp deploy/openwrt/etc/init.d/qmanager "$WORK/data/etc/init.d/qmanager"
 chmod 0755 "$WORK/data/etc/init.d/qmanager"
+
+cat <<'RESET_EOF' > "$WORK/data/usr/bin/qmanager_reset_password"
+#!/bin/sh
+rm -f /etc/qmanager/auth.json /tmp/qmanager_sessions.json
+if [ -x /etc/init.d/qmanager ]; then
+  /etc/init.d/qmanager restart
+fi
+echo "QManager admin password cleared. Open the QManager web interface to set a new password."
+RESET_EOF
+chmod 0755 "$WORK/data/usr/bin/qmanager_reset_password"
 
 
 INSTALLED_SIZE="$(du -sb "$WORK/data" | awk '{print $1}')"
