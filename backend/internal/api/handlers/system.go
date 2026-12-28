@@ -528,8 +528,42 @@ func (h *SystemHandler) SetPollingMode(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Reboot safely reboots modem.
+// Reboot safely reboots the device or reconnects WWAN when action == "reconnect".
 func (h *SystemHandler) Reboot(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Action string `json:"action"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+	}
+	action := strings.ToLower(strings.TrimSpace(payload.Action))
+	if action == "" {
+		action = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("action")))
+	}
+
+	if action == "reconnect" {
+		Success(w, map[string]string{"message": "Network reconnect initiated"})
+		if !isRunningUnderGoTest() {
+			go func() {
+				time.Sleep(500 * time.Millisecond)
+				if _, err := os.Stat("/sbin/ifdown"); err == nil {
+					_ = exec.Command("/sbin/ifdown", "wwan").Run()
+					time.Sleep(2 * time.Second)
+					_ = exec.Command("/sbin/ifup", "wwan").Run()
+				} else if _, err := os.Stat("/etc/init.d/network"); err == nil {
+					_ = exec.Command("/etc/init.d/network", "reload").Run()
+				}
+			}()
+		}
+		return
+	}
+
+	if !isRunningUnderGoTest() {
+		_ = os.MkdirAll("/etc/qmanager", 0755)
+		_ = os.WriteFile("/etc/qmanager/reboot_cause.tmp", []byte("user
+"), 0644)
+	}
+
 	Success(w, map[string]string{"message": "Modem reboot initiated"})
 
 	// Run async reboot after response is flushed
