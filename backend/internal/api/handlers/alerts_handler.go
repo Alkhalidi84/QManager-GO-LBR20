@@ -465,7 +465,7 @@ func (h *AlertsHandler) watcherLoop(bootCause string) {
 		if online && !rebootAlertSent {
 			rebootAlertSent = true
 			plain := fmt.Sprintf("Orbi LBR20 modem/router rebooted (cause: %s) and is back online.", bootCause)
-			htmlMsg := fmt.Sprintf("🔄 <b>Modem/Router Rebooted — Orbi LBR20</b>\nCause: <code>%s</code>\nStatus: Online (RTT %.0f ms)", bootCause, rttMs)
+			htmlMsg := fmt.Sprintf("ًں”„ <b>Modem/Router Rebooted â€” Orbi LBR20</b>\nCause: <code>%s</code>\nStatus: Online (RTT %.0f ms)", bootCause, rttMs)
 			go h.dispatchChannel(context.Background(), "reboot", "sms", plain, htmlMsg)
 			go h.dispatchChannel(context.Background(), "reboot", "email", plain, htmlMsg)
 			go h.dispatchChannel(context.Background(), "reboot", "discord", plain, htmlMsg)
@@ -488,7 +488,7 @@ func (h *AlertsHandler) watcherLoop(bootCause string) {
 			smsLostSent = false
 
 			plain := fmt.Sprintf("Orbi LBR20 connection restored after %s (RTT %.0f ms).", outageDur, rttMs)
-			htmlMsg := fmt.Sprintf("🟢 <b>Connection Restored — Orbi LBR20</b>\nOutage duration: <code>%s</code>\nLatency: <code>%.0f ms</code>", outageDur, rttMs)
+			htmlMsg := fmt.Sprintf("ًںں¢ <b>Connection Restored â€” Orbi LBR20</b>\nOutage duration: <code>%s</code>\nLatency: <code>%.0f ms</code>", outageDur, rttMs)
 
 			if outageDur >= time.Duration(smsWaitMin)*time.Minute {
 				go h.dispatchChannel(context.Background(), "connection_restored", "sms", plain, htmlMsg)
@@ -611,7 +611,7 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 			return
 
 		case "clear_logs", "clear_activity":
-			h.logs = make([]AlertLogEntry, 0)
+			h.logs = make([]map[string]interface{}, 0)
 			h.reboots = make([]RebootHistoryEntry, 0)
 			if !isRunningUnderGoTest() {
 				_ = os.Remove(defaultRebootHistoryPath)
@@ -655,7 +655,7 @@ func (h *AlertsHandler) HandleAlerts(w http.ResponseWriter, r *http.Request) {
 					sendErr = sendRealEmail(sender, recipient, appPass, "QManager Test Alert", msg)
 				case "discord":
 					target = chatID
-					htmlMsg := fmt.Sprintf("🔔 <b>QManager Test Alert</b>\n%s\n\nSend <code>/menu</code> to open the full router control panel.", msg)
+					htmlMsg := fmt.Sprintf("ًں”” <b>QManager Test Alert</b>\n%s\n\nSend <code>/menu</code> to open the full router control panel.", msg)
 					sendErr = sendRealTelegram(r.Context(), botToken, chatID, htmlMsg)
 				}
 			}
